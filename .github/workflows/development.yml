@@ -33,35 +33,9 @@ jobs:
         run: bun run test:frontend
       - name: Build frontend
         run: bun run build
-  run-test:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
-      - name: Setup golang
-        uses: actions/setup-go@v4
-        with:
-          go-version: ">=1.22.5"
-      - name: Cache Go modules
-        uses: actions/cache@v3
-        with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-
-      - name: Install dependencies
-        run: |
-          cd backend/
-          go mod tidy
-      - name: Run tests
-        run: |
-          cd backend/
-          go test -v ./...
   dependabot-merge:
     name: Merge eligible Dependabot patch
-    needs: [frontend, run-test]
+    needs: frontend
     if: >-
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
@@ -139,7 +113,6 @@ jobs:
               exit 0
             fi
             if jq -e 'any(.[]; .workflow == "Run tests" and .name == "frontend" and .state == "SUCCESS") and
-                any(.[]; .workflow == "Run tests" and .name == "run-test" and .state == "SUCCESS") and
                 all(.[]; .state == "SUCCESS")' <<< "$checks" > /dev/null; then
               gh api --method PUT "repos/$GH_REPO/pulls/$PR_NUMBER/merge" \
                 -f "sha=$HEAD_SHA" -f merge_method=squash --jq '.merged' | grep -qx true

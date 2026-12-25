@@ -40,11 +40,11 @@ were read. No billing, DNS, alerts, logging, artifacts or tracker state were cha
   `PUBLIC_WS_HOST` must contain **only host[:port]**, never a scheme or API path.
   Public values are compiled into browser assets: rebuild and inspect the output,
   not merely runtime environment settings.
-- [`backend/server/routes.go`](../backend/server/routes.go) exposes health and
+- [`backend/server/routes.go`](https://github.com/0xLaurens/sendfa.st/blob/bb38efa1c71f0199a5e1abb5bb6429223eeb8d2d/backend/server/routes.go) exposes health and
   the legacy WebSocket endpoint, **not** HTTP room creation/status. Merely pointing
   this branch's frontend to the Go server is not a rollback.
-  [`frontend/.env.example`](../frontend/.env.example) still targets Go on port
-  7331; local Worker examples use 8787. Do not mistake either for production.
+  [`frontend/.env.example`](../frontend/.env.example) targets the local Worker on port
+  8787; the legacy Go service used 7331. Do not mistake either for production.
 - The [existing README verification record](../README.md#local-worker-verification)
   includes successful local runtime tests and a two-Chromium, byte-matched
   69,000-byte transfer using the self-hosted frontend. It also records Cloudflare
