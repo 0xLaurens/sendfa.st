@@ -53,6 +53,11 @@ Valid creation and upgrade attempts are counted separately per `CF-Connecting-IP
 
 ### Local Worker verification
 
+In Cloudflare Workers Builds, set the frontend root directory to `frontend`,
+the build command to `bun run build`, the production deploy command to
+`bun run deploy`, and the non-production deploy command to `bun run deploy:preview`.
+Both deploy commands use the Worker bundle produced by Astro.
+
 Production uses one frontend deployment for both `sendfa.st` (marketing) and
 `app.sendfa.st` (transfers). Deploy the production signaling origin allowlist
 first, then attach `app.sendfa.st` to the existing frontend and verify HTTPS

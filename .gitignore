@@ -11,6 +11,7 @@ frontend/.astro/
 
 # Wrangler / Miniflare local state and deployment metadata
 frontend/.wrangler/
+frontend/.cloudflare/
 frontend/src/worker/.wrangler/
 
 # Node modules

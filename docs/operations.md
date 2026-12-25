@@ -30,7 +30,7 @@ were read. No billing, DNS, alerts, logging, artifacts or tracker state were cha
   environment targets `sendfast-signaling-staging` and enables Workers Logs with
   invocation logs and traces disabled. The config specifies neither a Cloudflare
   account nor a production route.
-- [`frontend/wrangler.jsonc`](../frontend/wrangler.jsonc) and
+- [`frontend/cloudflare.config.ts`](../frontend/cloudflare.config.ts) and
   [`astro.config.mjs`](../frontend/astro.config.mjs) configure the Cloudflare
   frontend separately; neither identifies the actual deployed project/account.
   Do not deploy the signaling Worker using the frontend's Wrangler configuration.
