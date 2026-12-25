@@ -3,7 +3,7 @@
     import {addToast} from "../lib/toast.ts";
 
     interface Props {
-        link?: string;
+        link?: string | undefined;
     }
 
     let {link}: Props = $props();

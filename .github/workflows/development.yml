@@ -25,6 +25,8 @@ jobs:
           bun-version: "1.4.3"
       - name: Install frontend dependencies
         run: bun install --frozen-lockfile
+      - name: Lint frontend
+        run: bun run lint
       - name: Run Worker tests
         run: bun run test:worker
       - name: Run frontend regressions

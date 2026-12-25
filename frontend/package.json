@@ -10,7 +10,9 @@
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
-    "build": "astro check && astro build",
+    "lint": "eslint . --max-warnings=0",
+    "check": "astro check --minimumFailingSeverity warning && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "build": "bun run check && astro build",
     "preview": "astro preview",
     "astro": "astro",
     "generate-types": "wrangler types",
@@ -38,10 +40,17 @@
     "wrangler": "^4.151.0"
   },
   "devDependencies": {
+    "@eslint/js": "10",
     "@svelte-put/qr": "^2.1.4",
     "@types/streamsaver": "^2.0.4",
     "@types/uuid": "^10.0.0",
     "daisyui": "^5.8.3",
+    "eslint": "10",
+    "eslint-plugin-astro": "^3.2.3",
+    "eslint-plugin-svelte": "^3.24.1",
+    "globals": "^17.15.1",
+    "svelte-check": "^4.8.2",
+    "typescript-eslint": "8",
     "vite": "^8.1.4",
     "vitest": "^5.1.0",
     "ws": "^8.23.0"

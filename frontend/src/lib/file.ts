@@ -31,8 +31,9 @@ export function acceptIncomingFileOffer() {
 
 function nextFileOffer() {
     incomingFileOffers.set(incomingFileOffers.get().slice(1))
-    if (incomingFileOffers.get().length > 0) {
-        currentFileOffer.set(incomingFileOffers.get()[0])
+    const next = incomingFileOffers.get()[0]
+    if (next) {
+        currentFileOffer.set(next)
     } else {
         downloadFinished.set(true)
         currentFileOffer.set(null)
@@ -68,7 +69,8 @@ export function requestNextFile(offer: FileOffer) {
 
 export async function sendFile(fileOffer: FileOffer) {
     const connection = connections.get().get(fileOffer.to)
-    if (!connection || !connection.dataChannel) return
+    const channel = connection?.dataChannel
+    if (!channel) return
 
     const file = offeredFiles.get().get(fileOffer.id)?.[fileOffer.currentFile]
     if (!file) return;
@@ -77,19 +79,19 @@ export async function sendFile(fileOffer: FileOffer) {
     const reader = stream.getReader()
 
     const CHUNK_SIZE = 16384 // 16KiB chrome being chrome
-    connection.dataChannel.bufferedAmountLowThreshold = 1048576 // 1mb
+    channel.bufferedAmountLowThreshold = 1048576 // 1mb
 
     const readChunk = async () => {
         const {value} = await reader.read()
         if (!value) return
         let buf = value
         while (buf.byteLength) {
-            while (connection.dataChannel!.bufferedAmount > connection.dataChannel!.bufferedAmountLowThreshold) {
-                await new Promise(resolve => connection.dataChannel!.onbufferedamountlow = resolve)
+            while (channel.bufferedAmount > channel.bufferedAmountLowThreshold) {
+                await new Promise(resolve => channel.onbufferedamountlow = resolve)
             }
             const chunk = buf.slice(0, CHUNK_SIZE)
             buf = buf.slice(CHUNK_SIZE)
-            connection.dataChannel!.send(chunk)
+            channel.send(chunk)
         }
         await readChunk()
     }
@@ -107,6 +109,7 @@ export async function buildFile(chunk: ArrayBuffer) {
     }
 
     const file = offer.files[offer.currentFile]
+    if (!file) return
 
     if (!stream) {
         stream = StreamSaver.createWriteStream(file.name, {size: file.size})
@@ -138,11 +141,13 @@ export async function buildFile(chunk: ArrayBuffer) {
 }
 
 export function createFilesOffer(files: File[], target: string) {
+    const from = identity.get()?.id;
+    if (!from) return;
     const offer: FileOffer = {
         id: uuidv4(),
         type: FileOfferType.Offer,
         files: files.map(({name, size, type}) => ({name, size, mime: type})),
-        from: identity.get().id,
+        from,
         currentFile: 0,
         to: target,
     }

@@ -1,6 +1,6 @@
 {
-  "extends": "astro/tsconfigs/strict",
+  "extends": "astro/tsconfigs/strictest",
   "include": [
-    "./worker-configuration.d.ts"
+    ".astro/types.d.ts", "src/**/*", "test/**/*.ts", "worker-configuration.d.ts"
   ]
 }

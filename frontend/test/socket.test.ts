@@ -1,3 +1,4 @@
+import { FileOfferType, isFileOffer } from "../src/types/file.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/lib/webrtc.ts", () => ({
@@ -18,25 +19,30 @@ class FakeWebSocket {
   onopen: (() => void) | null = null;
   onclose: (() => void) | null = null;
   onerror: (() => void) | null = null;
-  onmessage: ((event: { data: string }) => void) | null = null;
+  onmessage: ((event: { data: string }) => Promise<void>) | null = null;
   close = vi.fn(() => { this.readyState = 3; });
   send = vi.fn();
   constructor(url: string) { this.url = url; FakeWebSocket.instances.push(this); }
+  static at(index: number) {
+    const socket = this.instances.at(index);
+    if (!socket) throw new Error("Expected a socket instance");
+    return socket;
+  }
   static instances: FakeWebSocket[] = [];
 }
 
 const createdId = "123e4567-e89b-42d3-a456-426614174000";
 let socketApi: typeof import("../src/lib/socket.ts");
-let fetchMock: ReturnType<typeof vi.fn>;
+let fetchMock: ReturnType<typeof vi.fn<(url: string, init?: RequestInit) => Promise<unknown>>>;
 
 beforeEach(async () => {
   vi.clearAllMocks();
   vi.resetModules();
   FakeWebSocket.instances = [];
   vi.stubGlobal("WebSocket", FakeWebSocket);
-  fetchMock = vi.fn(async (url: string) => ({
+  fetchMock = vi.fn((url: string) => Promise.resolve({
     ok: true,
-    json: async () => ({ id: createdId }),
+    json: () => Promise.resolve({ id: createdId }),
     url,
   }));
   vi.stubGlobal("fetch", fetchMock);
@@ -45,6 +51,23 @@ beforeEach(async () => {
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("WebsocketManager public connection boundary", () => {
+  it("ignores malformed room rosters before granting admission", async () => {
+    const manager = new socketApi.default("ws://localhost:8787/api/websocket");
+    await manager.connect();
+    await FakeWebSocket.at(0).onmessage?.({ data: JSON.stringify({
+      type: "ROOM_JOINED", room: { id: createdId }, users: [null],
+    }) });
+    expect(socketApi.roomAdmitted.get()).toBe(false);
+    manager.close();
+  });
+
+  it("requires a file offer to reference a file in its manifest", () => {
+    const offer = { type: FileOfferType.Offer, id: "offer", from: "peer", to: "receiver",
+      currentFile: 0, files: [{ name: "file", size: 2, mime: "" }] };
+    expect(isFileOffer(offer)).toBe(true);
+    expect(isFileOffer({ ...offer, currentFile: 1 })).toBe(false);
+  });
+
   it("does not mistake a transient room status failure for an expired room", async () => {
     fetchMock.mockResolvedValueOnce({ ok: false, status: 503 });
     socketApi.roomId.set(createdId);
@@ -60,7 +83,7 @@ describe("WebsocketManager public connection boundary", () => {
     socketApi.roomId.set(createdId);
     const manager = new socketApi.default("ws://localhost:8787/api/websocket");
     await manager.connect();
-    const socket = FakeWebSocket.instances[0];
+    const socket = FakeWebSocket.at(0);
     await socket.onmessage?.({ data: JSON.stringify({ type: "ROOM_REJECTED" }) });
     socket.onclose?.();
     await vi.advanceTimersByTimeAsync(60_000);
@@ -76,13 +99,13 @@ describe("WebsocketManager public connection boundary", () => {
     socketApi.roomId.set(createdId);
     const manager = new socketApi.default("ws://localhost:8787/api/websocket");
     await manager.connect();
-    const first = FakeWebSocket.instances[0];
+    const first = FakeWebSocket.at(0);
     await first.onmessage?.({ data: JSON.stringify({ type: "ROOM_JOINED", room: { id: createdId }, users: [{ id: "old" }] }) });
     first.onclose?.();
     expect(socketApi.users.get()).toEqual([]);
     expect(socketApi.connectionNotice.get()).toMatch(/restart/i);
     await vi.advanceTimersByTimeAsync(500);
-    const second = FakeWebSocket.instances[1];
+    const second = FakeWebSocket.at(1);
     expect(new URL(second.url).searchParams.get("roomId")).toBe(createdId);
     await second.onmessage?.({ data: JSON.stringify({ type: "ROOM_JOINED", room: { id: createdId }, users: [{ id: "new" }] }) });
     first.onclose?.();
@@ -104,7 +127,7 @@ describe("WebsocketManager public connection boundary", () => {
     const manager = new socketApi.default("ws://localhost:8787/api/websocket");
     await manager.connect();
     for (const delay of [999, 1999, 3998, 7996, 15992, 29985, 29985]) {
-      const socket = FakeWebSocket.instances.at(-1)!;
+      const socket = FakeWebSocket.at(-1);
       socket.onerror?.();
       socket.onclose?.();
       const count = FakeWebSocket.instances.length;
@@ -113,7 +136,7 @@ describe("WebsocketManager public connection boundary", () => {
       await vi.advanceTimersByTimeAsync(1);
       expect(FakeWebSocket.instances).toHaveLength(count + 1);
     }
-    FakeWebSocket.instances.at(-1)!.onclose?.();
+    FakeWebSocket.at(-1).onclose?.();
     manager.close();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(FakeWebSocket.instances).toHaveLength(8);
@@ -124,8 +147,8 @@ describe("WebsocketManager public connection boundary", () => {
     vi.spyOn(Math, "random").mockReturnValue(0);
     const manager = new socketApi.default("ws://localhost:8787/api/websocket", true);
     await manager.connect();
-    fetchMock.mockResolvedValueOnce({ ok: false, status: 404, json: async () => ({ exists: false }) });
-    FakeWebSocket.instances[0].onclose?.();
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 404, json: () => Promise.resolve({ exists: false }) });
+    FakeWebSocket.at(0).onclose?.();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(FakeWebSocket.instances).toHaveLength(1);
     expect(socketApi.connectionError.get()).toMatch(/expired/i);
@@ -133,7 +156,7 @@ describe("WebsocketManager public connection boundary", () => {
   });
 
   it("does not treat an unrelated 404 response as authoritative expiry", async () => {
-    fetchMock.mockResolvedValueOnce({ ok: false, status: 404, json: async () => ({ error: "not_found" }) });
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 404, json: () => Promise.resolve({ error: "not_found" }) });
     socketApi.roomId.set(createdId);
     const manager = new socketApi.default("ws://localhost:8787/api/websocket");
     await manager.connect();
@@ -173,7 +196,7 @@ describe("WebsocketManager public connection boundary", () => {
     expect(fetchMock.mock.calls).toEqual([
       ["http://localhost:8787/api/rooms", { method: "POST" }],
     ]);
-    const socket = FakeWebSocket.instances[0];
+    const socket = FakeWebSocket.at(0);
     expect(new URL(socket.url).searchParams.get("roomId")).toBe(createdId);
     expect(admissionStates).not.toContain(true);
     socket.onopen?.();
@@ -198,7 +221,7 @@ describe("WebsocketManager public connection boundary", () => {
     const manager = new socketApi.default("ws://localhost:8787/api/websocket", true);
     const connecting = manager.connect();
     manager.close();
-    resolveCreate({ ok: true, json: async () => ({ id: createdId }) });
+    resolveCreate({ ok: true, json: () => Promise.resolve({ id: createdId }) });
     await connecting;
     expect(FakeWebSocket.instances).toHaveLength(0);
     expect(socketApi.roomId.get()).toBeUndefined();
@@ -214,9 +237,9 @@ describe("WebsocketManager public connection boundary", () => {
     api.roomId.set(createdId);
     const manager = new api.default("ws://localhost:8787/api/websocket");
     await manager.connect();
-    const socket = FakeWebSocket.instances.at(-1)!;
+    const socket = FakeWebSocket.at(-1);
     await socket.onmessage?.({ data: JSON.stringify({ type: "ROOM_JOINED", room: { id: createdId }, users: [] }) });
-    files.addIncomingFileOffer({ id: "offer", from: "peer", files: [{ name: "file", size: 10 }], currentFile: 0 } as any);
+    files.addIncomingFileOffer({ id: "offer", from: "peer", to: "receiver", type: FileOfferType.Offer, files: [{ name: "file", size: 10, mime: "text/plain" }], currentFile: 0 });
     expect(files.currentFileOffer.get()).not.toBeNull();
     await files.buildFile(new ArrayBuffer(2));
     socket.onclose?.();

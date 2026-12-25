@@ -48,3 +48,37 @@ head_sampling_rate = 1
 
 [env.staging.observability.traces]
 enabled = false
+
+[env.production]
+name = "sendfast-signaling-prod"
+workers_dev = false
+routes = [
+  { pattern = "api.sendfa.st", custom_domain = true }
+]
+
+[env.production.vars]
+ALLOWED_ORIGINS = "https://sendfa.st"
+MAX_ROOM_PEERS = "8"
+MAX_MESSAGE_BYTES = "65536"
+CREATIONS_PER_MINUTE = "10"
+UPGRADES_PER_MINUTE = "30"
+SIGNALS_PER_SECOND = "60"
+SIGNAL_BURST = "120"
+
+[[env.production.durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[env.production.migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+[env.production.observability]
+enabled = false
+
+[env.production.observability.logs]
+enabled = false
+invocation_logs = false
+
+[env.production.observability.traces]
+enabled = false
