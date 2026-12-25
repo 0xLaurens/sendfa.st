@@ -51,7 +51,7 @@
 
 </script>
 
-<div class="card relative h-[100dvh] bg-base-100 w-screen sm:w-full sm:max-h-[calc(100dvh-2rem)] max-w-lg {$currentFileOffer?.files.length > previewFileLimit ? 'sm:h-[min(100dvh-2rem,40rem)]' : 'sm:h-auto'}">
+<div class="card relative h-[100dvh] bg-base-100 w-screen sm:w-full sm:max-h-[calc(100dvh-2rem)] max-w-lg {($currentFileOffer?.files.length ?? 0) > previewFileLimit ? 'sm:h-[min(100dvh-2rem,40rem)]' : 'sm:h-auto'}">
     <div class="card-body flex h-full min-h-0 flex-col gap-6">
         <div class="flex items-center space-x-4">
             <div class="bg-gray-100 p-2 rounded-full">
@@ -89,7 +89,7 @@
             {:else if $currentFileOffer}
                 <div>
                 <ul id="offered-files" class="space-y-2">
-                    {#each $currentFileOffer.files.slice(0, showAllFiles ? undefined : previewFileLimit) as file}
+                    {#each $currentFileOffer.files.slice(0, showAllFiles ? undefined : previewFileLimit) as file (file)}
                         <li class="flex flex-col py-2">
                             <div class="flex items-center justify-between">
                                 <div class="flex items-center space-x-3">

@@ -3,7 +3,7 @@ import {persistentAtom} from "@nanostores/persistent";
 import type {ToastData} from "../types/toast";
 
 // const toasts = atom<ToastData[]>([]);
-const toasts: WritableAtom<ToastData[]> = persistentAtom("toats", [], {
+const toasts: WritableAtom<ToastData[]> = persistentAtom<ToastData[]>("toats", [], {
     encode: JSON.stringify,
     decode: JSON.parse,
 });

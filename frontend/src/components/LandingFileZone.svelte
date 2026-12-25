@@ -47,16 +47,10 @@
 
     let dragCounter: number = 0;
 
-    function debounce<T extends (...args: any[]) => void>(func: T, delay: number): (...args: Parameters<T>) => void {
-        return (...args: Parameters<T>) => {
-            clearTimeout(debounceTimer);
-            debounceTimer = setTimeout(() => func(...args), delay);
-        };
+    function setDragging(value: boolean) {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => { isDragging = value; }, 100);
     }
-
-    const setDragging = debounce((value: boolean) => {
-        isDragging = value;
-    }, 100);
 
     function handleDragEnter(event: DragEvent): void {
         event.preventDefault();
@@ -129,7 +123,7 @@
                     <h2 class="text-xl font-semibold text-wrap">
                         {$filesUploaded.length > 1
                             ? `Multiple files (${$filesUploaded.length})`
-                            : truncateFileName($filesUploaded[0].name)}
+                            : truncateFileName($filesUploaded[0]?.name)}
                     </h2>
                     <p>Total size: {formatFileSize($filesUploaded.reduce((total, file) => total + file.size, 0))}</p>
                 </div>

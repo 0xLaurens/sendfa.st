@@ -2,7 +2,8 @@ import {atom} from "nanostores";
 import type {Connection} from "../types/connection.ts";
 import {identity, room, sendWebRtcMessage} from "./socket.ts";
 import {addIncomingFileOffer, buildFile, createFilesOffer, filesUploaded, sendFile} from "./file.ts";
-import {FileOfferType} from "../types/file.ts";
+import {isRecord} from "../types/message.ts";
+import {FileOfferType, isFileOffer} from "../types/file.ts";
 import type {ToastData} from "../types/toast.ts";
 import {addToast} from "./toast.ts";
 
@@ -15,14 +16,14 @@ async function applyPendingIceCandidates(connection: Connection) {
     }
 }
 
-async function _setupDataChannelListeners(connection: Connection) {
+function _setupDataChannelListeners(connection: Connection) {
     if (!connection.dataChannel) return;
     connection.dataChannel.onopen = () => {
         console.log("Data channel opened");
-        let isReceiver = filesUploaded.get() === null;
+        const isReceiver = filesUploaded.get() === null;
         if (!isReceiver) return;
         const payload = {
-            userId: identity.get().id,
+            userId: identity.get()?.id,
             type: FileOfferType.ReadyForOffer
         }
         connection.dataChannel?.send(JSON.stringify(payload));
@@ -34,12 +35,20 @@ async function _setupDataChannelListeners(connection: Connection) {
 
     connection.dataChannel.onmessage = (event) => {
         if (typeof event.data === "string") {
-            const data = JSON.parse(event.data);
+            let data: unknown;
+            try { data = JSON.parse(event.data); } catch { return; }
+            if (!isRecord(data)) return;
+            if (data.type === FileOfferType.ReadyForOffer) {
+                const files = filesUploaded.get();
+                if (files && typeof data.userId === "string") createFilesOffer(files, data.userId);
+                return;
+            }
+            if (!isFileOffer(data)) return;
             switch (data.type) {
                 case FileOfferType.Offer:
                     addIncomingFileOffer(data);
                     break;
-                case FileOfferType.AcceptOffer:
+                case FileOfferType.AcceptOffer: {
                     const toast: ToastData = {
                         id: Date.now(),
                         type: "success",
@@ -47,34 +56,29 @@ async function _setupDataChannelListeners(connection: Connection) {
                         description: "A user has started downloading"
                     }
                     addToast(toast);
-                    sendFile(data);
+                    void sendFile(data).catch(console.error);
                     break;
+                }
                 case FileOfferType.RequestNextFile:
                     console.log("Requesting next file");
-                    sendFile(data);
-                    break;
-                case FileOfferType.ReadyForOffer:
-                    console.log("The other party is ready to receive files");
-                    let files = filesUploaded.get();
-                    if (!files) return;
-                    createFilesOffer(files, data.userId)
+                    void sendFile(data).catch(console.error);
                     break;
             }
         }
 
         if (event.data instanceof ArrayBuffer) {
-            buildFile(event.data);
+            void buildFile(event.data).catch(console.error);
         }
     }
 }
 
-async function _setupPeerConnectionListeners(connection: Connection, socket: WebSocket | null) {
+function _setupPeerConnectionListeners(connection: Connection, socket: WebSocket | null) {
     connection.peerConnection.onicecandidate = (event) => {
         if (event.candidate) {
             const payload = {
-                roomId: room.get().id,
+                roomId: room.get()?.id,
                 candidate: event.candidate,
-                from: identity.get().id,
+                from: identity.get()?.id,
                 to: connection.target,
             }
 
@@ -82,7 +86,7 @@ async function _setupPeerConnectionListeners(connection: Connection, socket: Web
         }
     }
 
-    connection.peerConnection.oniceconnectionstatechange = (event) => {
+    connection.peerConnection.oniceconnectionstatechange = () => {
         console.log("ICE Connection State Change", connection.peerConnection.iceConnectionState);
     }
 
@@ -97,7 +101,7 @@ async function _setupPeerConnectionListeners(connection: Connection, socket: Web
 
 export async function createRtcOffer(socket: WebSocket | null, target: string) {
     if (connections.get().has(target)) return;
-    let connection: Connection = {
+    const connection: Connection = {
         peerConnection: new RTCPeerConnection({iceServers: [{urls: "stun:stun.l.google.com:19302"}]}),
         pendingIceCandidates: [],
         target
@@ -106,8 +110,8 @@ export async function createRtcOffer(socket: WebSocket | null, target: string) {
     connection.dataChannel = connection.peerConnection.createDataChannel("files");
     connection.dataChannel.binaryType = "arraybuffer";
 
-    await _setupPeerConnectionListeners(connection, socket);
-    await _setupDataChannelListeners(connection);
+    _setupPeerConnectionListeners(connection, socket);
+    _setupDataChannelListeners(connection);
 
 
     const offer = await connection.peerConnection.createOffer();
@@ -115,67 +119,67 @@ export async function createRtcOffer(socket: WebSocket | null, target: string) {
 
 
     const payload = {
-        roomId: room.get().id,
+        roomId: room.get()?.id,
         offer: offer,
-        from: identity.get().id,
+        from: identity.get()?.id,
         to: target,
     }
 
     sendWebRtcMessage(socket, "OFFER", payload);
 }
 
-export async function handleRtcOffer(socket: WebSocket | null, data: any) {
-    let connection: Connection = {
+export async function handleRtcOffer(socket: WebSocket | null, from: string, offer: RTCSessionDescriptionInit) {
+    const connection: Connection = {
         peerConnection: new RTCPeerConnection({iceServers: [{urls: "stun:stun.l.google.com:19302"}]}),
         pendingIceCandidates: [],
-        target: data.payload.from
+        target: from
     };
-    connections.get().set(data.payload.from, connection);
+    connections.get().set(from, connection);
 
-    await _setupPeerConnectionListeners(connection, socket);
+    _setupPeerConnectionListeners(connection, socket);
 
-    await connection.peerConnection.setRemoteDescription(data.payload.offer);
+    await connection.peerConnection.setRemoteDescription(offer);
     await applyPendingIceCandidates(connection);
     const answer = await connection.peerConnection.createAnswer();
     await connection.peerConnection.setLocalDescription(answer);
 
     const payload = {
-        roomId: room.get().id,
+        roomId: room.get()?.id,
         answer: answer,
-        from: identity.get().id,
-        to: data.payload.from,
+        from: identity.get()?.id,
+        to: from,
     }
 
     sendWebRtcMessage(socket, "ANSWER", payload);
 }
 
-export async function handleRtcAnswer(data: any) {
-    const connection = connections.get().get(data.payload.from);
+export async function handleRtcAnswer(from: string, answer: RTCSessionDescriptionInit) {
+    const connection = connections.get().get(from);
     if (!connection) {
         console.error("Handle Answer", "Connection not found");
         return;
     }
 
-    await connection.peerConnection.setRemoteDescription(data.payload.answer);
+    await connection.peerConnection.setRemoteDescription(answer);
     await applyPendingIceCandidates(connection);
 }
 
-export async function handleIceCandidate(data: any) {
-    const connection = connections.get().get(data.payload.from);
+export async function handleIceCandidate(from: string, candidate: RTCIceCandidateInit) {
+    const connection = connections.get().get(from);
     if (!connection) {
         console.error("Handle ICE Candidate", "Connection not found");
         return;
     }
 
     if (!connection.peerConnection.remoteDescription) {
-        connection.pendingIceCandidates.push(data.payload.candidate);
+        connection.pendingIceCandidates.push(candidate);
         return;
     }
 
-    await connection.peerConnection.addIceCandidate(data.payload.candidate);
+    await connection.peerConnection.addIceCandidate(candidate);
 }
 
-export async function closeWebRtcConnection(target: string) {
+export function closeWebRtcConnection(target: string) {
     const connection = connections.get().get(target);
     if (!connection) return;
 

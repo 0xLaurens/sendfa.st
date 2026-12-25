@@ -8,7 +8,7 @@ const base = `http://127.0.0.1:${port}`;
 const child = spawn('bun', ['run', 'wrangler', 'dev', '--local', '--config', '../worker/wrangler.toml', '--port', String(port)], { stdio: 'ignore' });
 let server;
 for (let attempt = 0; attempt < 60; attempt++) {
-  try { if ((await fetch(`${base}/api/health`)).ok) { server = true; break; } } catch {}
+  try { if ((await fetch(`${base}/api/health`)).ok) { server = true; break; } } catch { /* Worker is still starting. */ }
   await new Promise(resolve => setTimeout(resolve, 250));
 }
 after(() => child.kill('SIGTERM'));

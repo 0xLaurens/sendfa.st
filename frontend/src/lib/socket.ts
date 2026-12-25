@@ -1,3 +1,4 @@
+import {hasId, isRecord} from "../types/message.ts";
 import {atom, computed, type WritableAtom} from "nanostores";
 import type {User} from "../types/user.ts";
 import type {Room} from "../types/room.ts";
@@ -13,8 +14,8 @@ import {
 
 export const isConnected = atom(false);
 export const users: WritableAtom<User[]> = atom([]);
-export const identity: WritableAtom<User> = atom({});
-export const room: WritableAtom<Room> = atom({});
+export const identity: WritableAtom<User | undefined> = atom(undefined);
+export const room: WritableAtom<Room | undefined> = atom(undefined);
 export const roomId: WritableAtom<string | undefined> = atom(undefined);
 export const roomExists: WritableAtom<boolean> = atom(false);
 export const roomAdmitted = atom(false);
@@ -55,14 +56,15 @@ class WebsocketManager {
                 this.reconnectTimer = null;
             }
 
-            if (this.createRoom && roomId.get() === undefined) {
+            const existingId = roomId.get();
+            if (this.createRoom && existingId === undefined) {
                 try {
                     const response = await fetch(this.url.replace(/^ws/, "http").replace(/\/api\/websocket.*$/, "/api/rooms"), {method: "POST"});
                     if (lifecycle !== this.lifecycle) return;
                     if (!response.ok) throw new Error("Unable to create a room");
-                    const created = await response.json();
+                    const created: unknown = await response.json();
                     if (lifecycle !== this.lifecycle) return;
-                    if (!created.id) throw new Error("Invalid room response");
+                    if (!hasId(created)) throw new Error("Invalid room response");
                     roomId.set(created.id);
                 } catch {
                     if (lifecycle !== this.lifecycle) return;
@@ -70,15 +72,15 @@ class WebsocketManager {
                     connectionError.set("Unable to create a sharing room. Please try again.");
                     return;
                 }
-            } else if (roomId.get()) {
+            } else if (existingId) {
                 const apiBase = this.url.replace(/^ws/, "http").replace(/\/api\/websocket.*$/, "/api/rooms/");
                 try {
-                    const status = await fetch(`${apiBase}${roomId.get()}`, {cache: "no-store"});
+                    const status = await fetch(`${apiBase}${existingId}`, {cache: "no-store"});
                     if (lifecycle !== this.lifecycle) return;
-                    const failure = status.status === 404 || status.status === 400 ? await status.json() : null;
+                    const failure: unknown = status.status === 404 || status.status === 400 ? await status.json() : null;
                     if (lifecycle !== this.lifecycle) return;
-                    if ((status.status === 404 && failure?.exists === false) ||
-                        (status.status === 400 && failure?.error === "invalid_room_id")) {
+                    if (isRecord(failure) && ((status.status === 404 && failure.exists === false) ||
+                        (status.status === 400 && failure.error === "invalid_room_id"))) {
                         this.admissionFailed = true;
                         roomExists.set(false);
                         checkedRoomCode.set(true);
@@ -117,7 +119,7 @@ class WebsocketManager {
                     const delay = Math.floor(ceiling * (0.5 + Math.random() * 0.5));
                     this.reconnectTimer = setTimeout(() => {
                         this.reconnectTimer = null;
-                        this.connect();
+                        void this.connect();
                     }, delay);
                 }
             }
@@ -125,10 +127,10 @@ class WebsocketManager {
             socket.onerror = () => {};
 
             socket.onmessage = async (event) => {
-                if (this.socket !== socket) return;
+                if (this.socket !== socket || typeof event.data !== "string") return;
                 try {
                     await this.handleMessages(JSON.parse(event.data));
-                } catch (error) {
+                } catch {
                     // Ignore malformed server frames without logging signaling data.
                 }
             }
@@ -161,46 +163,68 @@ class WebsocketManager {
         this.reconnectAttempts = 0;
     }
 
-    async handleMessages(data: any) {
+    async handleMessages(data: unknown) {
+        if (!isRecord(data)) return;
         switch (data.type) {
             case "IDENTITY": {
-                identity.set(data.user);
+                if (hasId(data.user)) identity.set(data.user);
                 break;
             }
             case "ROOM_JOINED": {
+                const roster: unknown = data.users ?? [];
+                if (!hasId(data.room) || !Array.isArray(roster) || !roster.every(hasId)) return;
+                if ("user_count" in data.room && typeof data.room.user_count !== "number") return;
                 downloadCancelled.set(false);
                 checkedRoomCode.set(true);
                 room.set(data.room);
                 roomExists.set(true);
                 roomAdmitted.set(true);
                 this.reconnectAttempts = 0;
-                users.set((data.users || []).filter((user: User) => user.id !== identity.get().id));
+                users.set(roster.filter((user) => user.id !== identity.get()?.id));
                 break;
             }
             case "USER_JOINED": {
+                const peer = data.user;
+                if (!hasId(peer)) return;
                 // use a set to make sure we don't have duplicates
-                if (!users.get().find(user => user.id === data.user.id)) {
-                    users.set([...users.get(), data.user]);
-                    await createRtcOffer(this.socket, data.user.id);
+                if (!users.get().find(user => user.id === peer.id)) {
+                    users.set([...users.get(), peer]);
+                    await createRtcOffer(this.socket, peer.id);
                 }
 
                 break;
             }
             case "USER_LEFT": {
-                users.set(users.get().filter(user => user.id !== data.user.id));
-                await closeWebRtcConnection(data.user.id);
+                const peer = data.user;
+                if (!hasId(peer)) return;
+                users.set(users.get().filter(user => user.id !== peer.id));
+                closeWebRtcConnection(peer.id);
                 break;
             }
             case "OFFER": {
-                await handleRtcOffer(this.socket, data);
+                const payload = data.payload;
+                if (!isRecord(payload) || typeof payload.from !== "string" || !isRecord(payload.offer) ||
+                    payload.offer.type !== "offer" || typeof payload.offer.sdp !== "string") return;
+                await handleRtcOffer(this.socket, payload.from, {type: "offer", sdp: payload.offer.sdp});
                 break;
             }
             case "ANSWER": {
-                await handleRtcAnswer(data);
+                const payload = data.payload;
+                if (!isRecord(payload) || typeof payload.from !== "string" || !isRecord(payload.answer) ||
+                    payload.answer.type !== "answer" || typeof payload.answer.sdp !== "string") return;
+                await handleRtcAnswer(payload.from, {type: "answer", sdp: payload.answer.sdp});
                 break;
             }
             case "ICE_CANDIDATE": {
-                await handleIceCandidate(data);
+                const payload = data.payload;
+                if (!isRecord(payload) || typeof payload.from !== "string" || !isRecord(payload.candidate)) return;
+                const candidate = payload.candidate;
+                if (typeof candidate.candidate !== "string" ||
+                    (candidate.sdpMid != null && typeof candidate.sdpMid !== "string") ||
+                    (candidate.sdpMLineIndex != null && typeof candidate.sdpMLineIndex !== "number") ||
+                    (candidate.usernameFragment != null && typeof candidate.usernameFragment !== "string")) return;
+                await handleIceCandidate(payload.from, {candidate: candidate.candidate, sdpMid: candidate.sdpMid ?? null,
+                    sdpMLineIndex: candidate.sdpMLineIndex ?? null, usernameFragment: candidate.usernameFragment ?? null});
                 break;
             }
             case "CANCEL_DOWNLOAD": {
@@ -228,7 +252,7 @@ export function sendCancelDownload(socket: WebSocket | null) {
     });
 }
 
-export function sendWebRtcMessage(socket: WebSocket | null, type: string, payload: any) {
+export function sendWebRtcMessage(socket: WebSocket | null, type: string, payload: unknown) {
     send(socket, {type, payload});
 }
 
