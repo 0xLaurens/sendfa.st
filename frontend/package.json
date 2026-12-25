@@ -13,6 +13,8 @@
     "lint": "eslint . --max-warnings=0",
     "check": "astro check --minimumFailingSeverity warning && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "build": "bun run check && astro build",
+    "deploy": "bunx cf@1.4.0 deploy --prebuilt",
+    "deploy:preview": "bunx cf@1.4.0 workers versions create --prebuilt",
     "preview": "astro preview",
     "astro": "astro",
     "generate-types": "bunx cf@1.4.0 workers types --output worker-configuration.d.ts",
