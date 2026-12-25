@@ -53,6 +53,16 @@ Valid creation and upgrade attempts are counted separately per `CF-Connecting-IP
 
 ### Local Worker verification
 
+Production uses one frontend deployment for both `sendfa.st` (marketing) and
+`app.sendfa.st` (transfers). Deploy the production signaling origin allowlist
+first, then attach `app.sendfa.st` to the existing frontend and verify HTTPS
+before publishing the landing page. On localhost and self-hosted installations
+the **Send files** link opens `/send` directly.
+
+To check host routing locally, build the frontend and run
+`bun run wrangler dev --local --config dist/server/wrangler.json --port 8793`
+from `frontend/`. In another terminal run `bash test/frontend-hosts.sh` there.
+
 From `frontend/`, run `bun install --frozen-lockfile`. Start the Worker with its dedicated configuration:
 
 ```sh

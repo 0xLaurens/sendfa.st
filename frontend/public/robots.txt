@@ -1,7 +1,0 @@
-User-agent: *
-Allow: /
-Disallow: /r/
-
-Host: https://sendfa.st
-
-Sitemap: https://sendfa.st/sitemap-index.xml

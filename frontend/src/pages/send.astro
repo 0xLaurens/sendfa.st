@@ -1,0 +1,16 @@
+---
+import LandingFileZone from "../components/LandingFileZone.svelte";
+import Layout from "../layouts/Layout.astro";
+import GradientBackdrop from "../components/GradientBackdrop.astro";
+
+export const prerender = false;
+---
+    <Layout title="Send files • sendfa.st">
+        <section class="relative grid min-h-svh place-items-center overflow-hidden bg-base-100 px-8 py-12">
+            <GradientBackdrop/>
+            <div class="relative z-10 grid w-full justify-items-center gap-8 text-center">
+                <h1 class="text-4xl font-extrabold">Send files</h1>
+                <LandingFileZone client:only="svelte"/>
+            </div>
+        </section>
+    </Layout>

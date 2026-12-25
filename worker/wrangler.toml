@@ -57,7 +57,7 @@ routes = [
 ]
 
 [env.production.vars]
-ALLOWED_ORIGINS = "https://sendfa.st"
+ALLOWED_ORIGINS = "https://sendfa.st,https://app.sendfa.st"
 MAX_ROOM_PEERS = "8"
 MAX_MESSAGE_BYTES = "65536"
 CREATIONS_PER_MINUTE = "10"
