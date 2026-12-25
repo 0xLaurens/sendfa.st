@@ -20,7 +20,7 @@ The files that are shared directly transferred from one device to another withou
 3. Receiver connects using the unique link
 4. Receiver accepts files and receives the files.
 
-The repository retains the Go backend (in-memory room state) alongside the independently deployable TypeScript Cloudflare Worker in `worker/`. The Worker migration is implemented here, but an approved production cutover and the live backend have not been verified. Do not assume repository behavior describes the current deployment; see the dated evidence and approval gates in the [operations runbook](docs/operations.md).
+The signaling backend is the TypeScript Cloudflare Worker in `worker/`. The Worker migration is implemented here, but an approved production cutover and the live backend have not been verified. Do not assume repository behavior describes the current deployment; see the dated evidence and approval gates in the [operations runbook](docs/operations.md).
 
 Room identifiers are bearer capabilities. For the planned Worker deployment, Durable Object SQLite holds only temporary room lifecycle metadata; connection-scoped identity and membership use socket attachments, not a durable user database. Files, filenames, SDP/ICE history, and durable user identifiers are not stored by the signaling application. The staging Worker can emit cleanup diagnostics containing only a fixed event name. Legacy Go logs and Cloudflare platform logging have separate policies. Cloudflare can observe transport metadata, and actual logging, retention, and recovery settings must be verified before deployment.
 Over the direct WebRTC datachannel information is exchanged about the file. If the other user accepts the files the download starts. The downloader informs the sender when to start sending the next file if there are multiple.
@@ -81,7 +81,6 @@ HOST=localhost PORT=4321 node dist/server/entry.mjs
 ## Get started
 
 ### Prerequisites
-- Go version 1.22.5 or higher
 - Bun version 1.4.3 (used by CI and Docker)
 - Node.js version 22.23.4 or higher
 - Docker (optional)
@@ -98,16 +97,8 @@ Run in development mode
 ```
 bun run dev
 ```
-### Backend
-Running the backend
-```
-cd backend/
-go run cmd/api/main.go
-```
-or run the docker image
-```
-docker run $(docker build -q .)
-```
+### Signaling backend
+Start the [local Worker](#local-worker-verification) alongside the frontend. Docker Compose runs only the frontend.
 
 ## How to contribute
 - Submissions are welcome, create a PR or [create an issue](https://github.com/0xlaurens/sendfa.st/issues/new).
