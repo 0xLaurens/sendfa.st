@@ -6,7 +6,7 @@ import globals from "globals";
 import ts from "typescript-eslint";
 
 export default defineConfig(
-  globalIgnores(["dist/", ".astro/", "**/.wrangler/", "public/StreamSaver/", "worker-configuration.d.ts"]),
+  globalIgnores(["dist/", ".astro/", ".cloudflare/", "**/.wrangler/", "public/StreamSaver/", "worker-configuration.d.ts"]),
   { files: ["**/*.{js,mjs,ts,astro,svelte}"], extends: [js.configs.recommended] },
   { files: ["**/*.ts"], extends: [ts.configs.strictTypeChecked],
     languageOptions: { parserOptions: { projectService: true } } },
