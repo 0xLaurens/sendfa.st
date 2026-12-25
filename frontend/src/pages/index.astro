@@ -16,7 +16,7 @@ import {
 import Navbar from "../components/Navbar.astro";
 import Footer from "../components/Footer.astro";
 import GradientBackdrop from "../components/GradientBackdrop.astro";
-import LandingFileZone from "../components/LandingFileZone.svelte";
+export const prerender = false;
 
 const tweet = "I just used sendfa.st to send files between my devices. It's fast, secure and no registration required. Check it out at https://sendfa.st";
 ---
@@ -54,7 +54,7 @@ const tweet = "I just used sendfa.st to send files between my devices. It's fast
                             </ul>
                         </div>
                     </div>
-                    <LandingFileZone client:only="svelte"/>
+                    <a class="btn btn-primary" href="/send">Send files</a>
                 </div>
             </div>
         </div>

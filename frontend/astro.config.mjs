@@ -9,7 +9,7 @@ import svelte from "@astrojs/svelte";
 export default defineConfig({
     site: "https://sendfa.st",
     output: "server",
-    integrations: [sitemap(), svelte()],
+    integrations: [sitemap({filter: url => !/^\/send\/?$/.test(new URL(url).pathname)}), svelte()],
     adapter: cloudflare({
         imageService: "cloudflare"
     }),
