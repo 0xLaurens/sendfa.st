@@ -3,20 +3,19 @@
     import {cardClass, cardContentClass} from "./ui/card-style";
     import {inputClass} from "./ui/input-style";
     import {UploadIcon, XIcon} from "lucide-svelte";
-    import type {ToastData} from "../types/toast.ts";
-    import {addToast} from "../lib/toast.ts";
     import {formatFileSize} from "../util/filesize.js";
-    import WebsocketManager, {admittedRoomPath, connectionError, connectionNotice, roomAdmitted, sendCancelDownload} from "../lib/socket.ts";
+    import WebsocketManager, {admittedRoomPath, connectionError, connectionNotice, sendCancelDownload} from "../lib/socket.ts";
     import {onMount} from "svelte";
     import {filesUploaded} from "../lib/file.ts";
+    import {selectFiles} from "../lib/webrtc.ts";
     import {truncateFileName} from "../util/truncate.ts";
     import {qr} from "@svelte-put/qr/svg"
     import ShareButton from "./ShareButton.svelte";
+    import RoomSkeleton from "./RoomSkeleton.svelte";
 
     let fileInput: HTMLInputElement;
     let origin = $state("");
     let link = $derived($admittedRoomPath && origin ? origin + $admittedRoomPath : undefined);
-    let connecting = $derived(!link && !$connectionError);
     let isDragging = $state(false);
     let debounceTimer: ReturnType<typeof setTimeout>;
     let manager: WebsocketManager;
@@ -24,28 +23,27 @@
     onMount(() => {
         origin = window.location.origin;
         manager = new WebsocketManager(`${import.meta.env.PUBLIC_WS_PROTOCOL}://${import.meta.env.PUBLIC_WS_HOST}/api/websocket`, true);
-        return () => manager.close();
+        void manager.connect();
+        return () => {
+            filesUploaded.set(null);
+            manager.close();
+        };
     });
 
     function handleFilesSelected(files: FileList | null | undefined) {
         if (!files?.length) return;
-        filesUploaded.set(Array.from(files));
-        if (!$roomAdmitted) manager.connect();
-        const toast: ToastData = {
-            type: "success",
-            id: Date.now(),
-            title: "Files selected",
-            description: `You have selected ${files.length} files to send.`,
-        };
-        addToast(toast);
+        selectFiles(Array.from(files));
+    }
+
+    function newRoom() {
+        manager.close();
+        void manager.connect();
     }
 
     function cancelUpload() {
-        setTimeout(() => {
-            sendCancelDownload(manager.getWebSocket());
-            filesUploaded.set(null);
-            manager.close();
-        }, 100)
+        sendCancelDownload(manager.getWebSocket());
+        filesUploaded.set(null);
+        newRoom();
     }
 
     let dragCounter: number = 0;
@@ -100,50 +98,48 @@
     </div>
 {/if}
 
-<div class="w-full max-w-sm shrink-0">
+<div class="w-full min-w-0 max-w-sm">
     <input bind:this={fileInput} onchange={() => {
         handleFilesSelected(fileInput.files);
         fileInput.value = "";
     }} class="hidden" type="file" multiple>
 
-    {#if $filesUploaded}
-        <div data-slot="card" class={cardClass}>
-            <div data-slot="card-content" class="{cardContentClass} flex flex-col gap-4 text-left">
-                <div class="flex min-h-12 items-center justify-between gap-3 rounded-full bg-neutral-50 px-5 font-mono">
-                    <h2 class="truncate font-mono text-base font-normal">
-                        {$filesUploaded.length > 1
-                            ? `Multiple files (${$filesUploaded.length})`
-                            : truncateFileName($filesUploaded[0]?.name)}
-                    </h2>
-                    <p class="shrink-0 text-muted-foreground">{formatFileSize($filesUploaded.reduce((total, file) => total + file.size, 0))}</p>
+    <div data-slot="card" class={cardClass}>
+        <div data-slot="card-content" class="{cardContentClass} flex flex-col gap-4">
+            {#if $connectionError}
+                <div class="grid min-h-[212px] place-items-center">
+                    <p role="alert">{$connectionError}</p>
+                    <Button variant="outline" onclick={newRoom}>Create new room</Button>
                 </div>
+            {:else if link}
+                <svg aria-label="Sharing link QR code" role="img" class="size-40 self-center" use:qr={{data: link}}/>
                 <div class="flex items-center gap-2">
                     <input data-slot="input" aria-label="Sharing link" class="{inputClass} flex-1"
-                           class:animate-pulse={connecting} readonly disabled={!link}
-                           value={link ?? (connecting ? "Connecting..." : "")}>
+                           readonly value={link} onclick={(event) => event.currentTarget.select()}>
                     <ShareButton {link}/>
                 </div>
-                {#if link}
-                    <svg aria-label="Sharing link QR code" role="img" class="h-32 w-32 self-center" use:qr={{data: link}}/>
+            {:else}
+                <RoomSkeleton/>
+            {/if}
+            <p class="text-muted-foreground">Share the link or scan the code.<br>Keep this tab open while sending.</p>
+            <Button onclick={() => fileInput.click()} class="w-full">
+                <UploadIcon class="size-5"/>
+                {$filesUploaded ? "Change files" : "Choose files"}
+            </Button>
+            <div class="flex min-h-10 items-center justify-center gap-2" aria-live="polite">
+                {#if $filesUploaded}
+                    <span class="truncate">{$filesUploaded.length > 1
+                        ? `${$filesUploaded.length} files`
+                        : truncateFileName($filesUploaded[0]?.name)}</span>
+                    <span class="shrink-0 text-muted-foreground">{formatFileSize($filesUploaded.reduce((total, file) => total + file.size, 0))}</span>
+                    <Button onclick={cancelUpload} variant="outline" class="size-9 p-0" aria-label="Cancel upload" title="Cancel upload">
+                        <XIcon/>
+                    </Button>
+                {:else}
+                    <p class="text-muted-foreground">Or drop files anywhere on this page.</p>
                 {/if}
-                <p class="text-center text-muted-foreground">Keep this tab open. Sending starts when the recipient starts the download.</p>
-                {#if $connectionError}<p class="text-error">{$connectionError}</p>{/if}
-                {#if $connectionNotice}<p role="status">{$connectionNotice}</p>{/if}
-                <Button type="button" onclick={() => fileInput.click()} class="w-full">
-                    <UploadIcon class="h-5 w-5"/>
-                    Change upload
-                </Button>
-                <Button type="button" onclick={cancelUpload} variant="outline" class="w-full">
-                    <XIcon class="h-5 w-5"/>
-                    Cancel upload
-                </Button>
             </div>
+            {#if $connectionNotice}<p role="status">{$connectionNotice}</p>{/if}
         </div>
-    {:else}
-        <Button type="button" onclick={() => fileInput.click()}
-                class="w-full">
-            <UploadIcon class="size-5"/> Choose files
-        </Button>
-        <p class="mt-3 text-sm text-neutral-500">Or drop files anywhere on this page.</p>
-    {/if}
+    </div>
 </div>

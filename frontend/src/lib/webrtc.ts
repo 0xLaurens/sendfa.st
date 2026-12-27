@@ -9,6 +9,15 @@ import {addToast} from "./toast.ts";
 
 export const connections = atom(new Map<string, Connection>());
 
+export function selectFiles(files: File[]) {
+    filesUploaded.set(files);
+    for (const connection of connections.get().values()) {
+        if (!connection.waitingForFiles || connection.dataChannel?.readyState !== "open") continue;
+        connection.waitingForFiles = false;
+        createFilesOffer(files, connection.target);
+    }
+}
+
 async function applyPendingIceCandidates(connection: Connection) {
     const candidates = connection.pendingIceCandidates.splice(0);
     for (const candidate of candidates) {
@@ -39,8 +48,10 @@ function _setupDataChannelListeners(connection: Connection) {
             try { data = JSON.parse(event.data); } catch { return; }
             if (!isRecord(data)) return;
             if (data.type === FileOfferType.ReadyForOffer) {
+                if (data.userId !== connection.target) return;
                 const files = filesUploaded.get();
-                if (files && typeof data.userId === "string") createFilesOffer(files, data.userId);
+                if (files) createFilesOffer(files, connection.target);
+                else connection.waitingForFiles = true;
                 return;
             }
             if (!isFileOffer(data)) return;

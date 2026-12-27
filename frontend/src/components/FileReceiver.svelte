@@ -22,11 +22,13 @@
         roomAdmitted, roomExists, roomId,
     } from "../lib/socket.ts";
     import {acceptIncomingFileOffer, currentFileOffer, downloadFinished} from "../lib/file.ts";
-    import {truncateFileName} from "../util/truncate.ts";
 
     let manager: WebsocketManager;
     let showAllFiles = $state(false);
     const previewFileLimit = 8;
+    const files = $derived($currentFileOffer?.files ?? []);
+    const ready = $derived(files.length > 0 && $isConnected && $checkedRoomCode &&
+        !$downloadFinished && !$downloadCancelled && !$connectionError);
 
     interface Props {
         RoomId: undefined | string;
@@ -48,14 +50,13 @@
         manager?.close();
     })
 
-    function acceptFiles() {
-        acceptIncomingFileOffer()
-    }
-
 </script>
 
-<div data-slot="card" class="{cardClass} relative h-[100dvh] w-screen sm:w-full sm:max-h-[calc(100dvh-2rem)] max-w-lg {($currentFileOffer?.files.length ?? 0) > previewFileLimit ? 'sm:h-[min(100dvh-2rem,40rem)]' : 'sm:h-auto'}">
-    <div data-slot="card-content" class="{cardContentClass} flex h-full min-h-0 flex-col gap-6">
+<div data-slot="card" class="{cardClass} w-full max-w-lg max-h-dvh sm:max-h-[calc(100dvh-2rem)] sm:py-6">
+    <div data-slot="card-content" class="{cardContentClass} flex min-h-0 flex-col gap-4 sm:px-6">
+        {#if ready}
+            <h1 class="text-2xl sm:text-3xl">{files.length} {files.length === 1 ? "file" : "files"} ready</h1>
+        {:else}
         <div class="flex items-center space-x-4">
             <div class="bg-neutral-50 p-2 rounded-full">
                 <ShareIcon class="h-6 w-6"/>
@@ -64,7 +65,8 @@
                 <p class="text-2xl sm:text-3xl font-heading font-medium">File transfer</p>
             </div>
         </div>
-        <div class="min-h-0 flex-1 overflow-y-auto pb-28 pr-1">
+        {/if}
+        <div class="min-h-0 overflow-y-auto">
             {#if $connectionNotice}<p role="status" class="pb-3">{$connectionNotice}</p>{/if}
             {#if $downloadFinished}
                 <div>
@@ -89,33 +91,31 @@
                     <p class="text-base-content/70 text-lg">Setting up the connection</p>
                 </div>
             </div>
-            {:else if $currentFileOffer}
-                <div>
-                <ul id="offered-files" class="space-y-2">
-                    {#each $currentFileOffer.files.slice(0, showAllFiles ? undefined : previewFileLimit) as file (file)}
-                        <li class="flex flex-col py-2">
-                            <div class="flex items-center justify-between">
-                                <div class="flex items-center space-x-3">
-                                    {#if file.mime.startsWith("image/")}
-                                        <ImageIcon class="h-5 w-5"/>
-                                    {/if}
-                                    {#if file.mime.startsWith("audio/")}
-                                        <FileAudioIcon class="h-5 w-5"/>
-                                    {/if}
-                                    {#if file.mime.startsWith("video/")}
-                                        <FileVideoIcon class="h-5 w-5"/>
-                                    {/if}
-                                    {#if !file.mime.startsWith("image/") && !file.mime.startsWith("audio/") && !file.mime.startsWith("video/")}
-                                        <FileIcon class="h-5 w-5"/>
-                                    {/if}
-                                    <span class="font-medium">{truncateFileName(file.name)}</span>
-                                </div>
-                                <span class="text-muted-foreground text-sm">{formatFileSize(file.size)}</span>
+            {:else if ready}
+                <ul id="offered-files">
+                    {#each files.slice(0, showAllFiles ? undefined : previewFileLimit) as file (file)}
+                        {@const Icon = file.mime.startsWith("image/") ? ImageIcon :
+                            file.mime.startsWith("audio/") ? FileAudioIcon :
+                            file.mime.startsWith("video/") ? FileVideoIcon : FileIcon}
+                        <li class="flex items-center gap-3 py-2">
+                            <Icon class="size-5 shrink-0" aria-hidden="true"/>
+                            <div class="min-w-0">
+                                <p class="font-medium [overflow-wrap:anywhere]">{file.name}</p>
+                                <p class="text-sm text-muted-foreground">{formatFileSize(file.size)}</p>
                             </div>
                         </li>
                     {/each}
                 </ul>
-            </div>
+                {#if files.length > previewFileLimit}
+                    {@const remaining = files.length - previewFileLimit}
+                    <Button variant="ghost" class="w-full min-h-11" aria-controls="offered-files" aria-expanded={showAllFiles} onclick={() => showAllFiles = !showAllFiles}>
+                        {#if showAllFiles}
+                            <ChevronUpIcon/> Show less
+                        {:else}
+                            <ChevronDownIcon/> Show {remaining} more file{remaining === 1 ? "" : "s"}
+                        {/if}
+                    </Button>
+                {/if}
             {:else if ($roomExists === false && $checkedRoomCode && $isConnected) || $room?.user_count === 1}
                 <div>
                 <FrownIcon class="w-32 h-32 mx-auto"/>
@@ -132,35 +132,17 @@
             </div>
             {/if}
         </div>
-        {#if $currentFileOffer && $currentFileOffer.files.length > previewFileLimit}
-            <Button class="absolute bottom-40 left-1/2 z-10 -translate-x-1/2" aria-controls="offered-files" aria-expanded={showAllFiles} onclick={() => showAllFiles = !showAllFiles}>
-                {#if showAllFiles}
-                    <ChevronUpIcon class="h-4 w-4"/>
-                    Show less
-                {:else}
-                    <ChevronDownIcon class="h-4 w-4"/>
-                    Show {$currentFileOffer.files.length - previewFileLimit} more file{$currentFileOffer.files.length - previewFileLimit === 1 ? "" : "s"}
-                {/if}
-            </Button>
-        {/if}
-        {#if $currentFileOffer}
-            <div class="flex shrink-0 items-center justify-between rounded-box bg-base-200 px-4 py-3 text-sm text-base-content/70">
-                <span>Total files: {$currentFileOffer.files.length}</span>
-                <span>Total size: {formatFileSize($currentFileOffer.files.reduce((total, file) => total + file.size, 0))}</span>
-            </div>
-        {/if}
-        <div class="flex shrink-0 flex-col gap-3">
-            {#if $downloadFinished}
-                <a href="/donate" class={buttonVariants({className: "w-full"})}>
-                    <HeartIcon class="h-5 w-5"/>
-                    Donate
-                </a>
-            {:else}
-                <Button disabled={!$roomAdmitted || !$currentFileOffer} onclick={acceptFiles} class="w-full">
-                    <DownloadIcon class="h-5 w-5"/>
-                    Start download
+        {#if $downloadFinished}
+            <a href="/donate" class={buttonVariants({className: "w-full"})}>
+                <HeartIcon/> Donate
+            </a>
+        {:else if ready}
+            <footer class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t pt-4">
+                <span class="text-muted-foreground">{formatFileSize(files.reduce((total, file) => total + file.size, 0))} total</span>
+                <Button disabled={!$roomAdmitted} onclick={acceptIncomingFileOffer} class="min-h-11 gap-2 px-4">
+                    <DownloadIcon/> {files.length === 1 ? "Download" : "Download all"}
                 </Button>
-            {/if}
-        </div>
+            </footer>
+        {/if}
     </div>
 </div>

@@ -9,7 +9,10 @@ vi.mock("../src/lib/webrtc.ts", () => ({
   handleRtcAnswer: vi.fn(),
   handleRtcOffer: vi.fn(),
 }));
-vi.mock("../src/lib/file.ts", () => ({ interruptTransfers: vi.fn() }));
+vi.mock("../src/lib/file.ts", async () => {
+  const { atom } = await import("nanostores");
+  return { interruptTransfers: vi.fn(), filesUploaded: atom(null), createFilesOffer: vi.fn() };
+});
 
 class FakeWebSocket {
   static CONNECTING = 0;
@@ -49,6 +52,26 @@ beforeEach(async () => {
   socketApi = await import("../src/lib/socket.ts");
 });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+it("offers files once to a recipient who joined before selection", async () => {
+  const rtc = await vi.importActual<typeof import("../src/lib/webrtc.ts")>("../src/lib/webrtc.ts");
+  const { createFilesOffer, filesUploaded } = await import("../src/lib/file.ts");
+  filesUploaded.set(null);
+  const channel = { readyState: "open", onmessage: null as null | ((event: {data: string}) => void) };
+  vi.stubGlobal("RTCPeerConnection", class {
+    createDataChannel() { return channel; }
+    createOffer() { return { type: "offer" }; }
+    setLocalDescription() {}
+  });
+  await rtc.createRtcOffer(null, "recipient");
+  channel.onmessage?.({ data: JSON.stringify({ type: FileOfferType.ReadyForOffer, userId: "recipient" }) });
+  expect(createFilesOffer).not.toHaveBeenCalled();
+  const files = [new File(["hello"], "hello.txt")];
+  rtc.selectFiles(files);
+  expect(createFilesOffer).toHaveBeenCalledWith(files, "recipient");
+  rtc.selectFiles([new File(["other"], "other.txt")]);
+  expect(createFilesOffer).toHaveBeenCalledTimes(1);
+});
 
 describe("WebsocketManager public connection boundary", () => {
   it("ignores malformed room rosters before granting admission", async () => {
