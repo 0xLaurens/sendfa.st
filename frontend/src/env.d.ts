@@ -1,3 +1,5 @@
+/// <reference types="astro/client" />
+
 interface ImportMetaEnv {
     readonly PUBLIC_SUPPORT_EMAIL: string
     readonly PUBLIC_WS_PROTOCOL: string

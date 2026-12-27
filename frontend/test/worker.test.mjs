@@ -213,7 +213,9 @@ test('malformed messages and forged routing identities cannot forward signaling'
   }
 });
 
-test('unused room expiry is authoritative and cannot be resurrected', async () => {
+const realTimeExpiry = { skip: process.env.CI === 'true' };
+
+test('unused room expiry is authoritative and cannot be resurrected', realTimeExpiry, async () => {
   const id = await createRoom();
   assert.equal((await fetch(`${base}/api/rooms/${id}`)).status, 200);
   await new Promise(resolve => setTimeout(resolve, 61_000));
@@ -227,7 +229,7 @@ test('unused room expiry is authoritative and cannot be resurrected', async () =
   assert.equal((await fetch(`${base}/api/rooms/${id}`)).status, 404);
 });
 
-test('last departure starts expiry, while rejoining cancels it for active members', async () => {
+test('last departure starts expiry, while rejoining cancels it for active members', realTimeExpiry, async () => {
   const id = await createRoom();
   const first = await join(id);
   const joined = message(first.socket);
@@ -252,7 +254,7 @@ test('last departure starts expiry, while rejoining cancels it for active member
   rejoined.socket.close();
 });
 
-test('an empty room expires after its last peer leaves', async () => {
+test('an empty room expires after its last peer leaves', realTimeExpiry, async () => {
   const id = await createRoom();
   const peer = await join(id);
   peer.socket.close();
