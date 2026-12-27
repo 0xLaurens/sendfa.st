@@ -51,6 +51,20 @@ Every incoming socket frame consumes one token, including malformed and ignored 
 
 Valid creation and upgrade attempts are counted separately per `CF-Connecting-IP` in an in-memory, per-isolate fixed 60-second window starting with the first attempt. The first N attempts are permitted, the next returns `429 rate_limited`; a new window starts at the exact expiry. Requests without that header are not IP-limited. This is approximate: isolates do not share counters, restarts clear them, and the bounded 10,000-entry cache may evict an active counter. Expired entries are removed on subsequent activity. IPs are neither durably stored nor logged by application enforcement; Cloudflare platform logging is separate. Browser upgrade failures remain opaque and retryable as described above.
 
+### Frontend previews
+
+In Cloudflare Workers & Pages → `sendfast` → Settings → Builds, use `frontend`
+as the root and `bun run build` as the build command. Set `main` as the only
+production branch (`npx wrangler deploy`). For other branches, select **Set up
+Worker Previews**, review the settings, then **Switch to Worker Previews**
+(`npx wrangler preview`). This one-time switch is irreversible. Check for any
+additional triggers that deploy other branches to production before pushing.
+
+Non-main Workers Builds use `api-staging.sendfa.st`. To test transfers, add
+the exact preview origin to the staging signaling Worker's `ALLOWED_ORIGINS`.
+Keep the production allowlist unchanged. Verify the PR build reports a Preview
+URL and the active production deployment ID stays unchanged.
+
 ### Local Worker verification
 
 Production uses one frontend deployment for both `sendfa.st` (marketing) and

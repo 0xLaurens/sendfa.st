@@ -7,6 +7,12 @@ import {guides} from "./src/guides.mjs";
 import svelte from "@astrojs/svelte";
 import react from "@astrojs/react";
 
+// Astro embeds the signaling URL in browser code before Wrangler deploys it.
+if (process.env.WORKERS_CI_BRANCH && process.env.WORKERS_CI_BRANCH !== "main") {
+    process.env.PUBLIC_WS_PROTOCOL = "wss";
+    process.env.PUBLIC_WS_HOST = "api-staging.sendfa.st";
+}
+
 // https://astro.build/config
 export default defineConfig({
     site: "https://sendfa.st",
