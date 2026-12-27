@@ -4,16 +4,18 @@ import node from "@astrojs/node";
 import sitemap from "@astrojs/sitemap";
 
 import svelte from "@astrojs/svelte";
+import react from "@astrojs/react";
 
 // https://astro.build/config
 export default defineConfig({
     site: "https://sendfa.st",
     output: "static",
-    integrations: [sitemap(), svelte()],
+    integrations: [sitemap({filter: url => !/^\/send\/?$/.test(new URL(url).pathname)}), svelte(), react()],
     adapter: node({
         mode: "standalone"
     }),
     vite: {
+        server: {allowedHosts: ["sendfa.st", "app.sendfa.st"]},
         plugins: [tailwind()]
     },
     security: {

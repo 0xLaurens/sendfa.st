@@ -1,227 +1,80 @@
 ---
-import Layout from '../layouts/Layout.astro';
-import {
-    Users,
-    Zap,
-    Shield,
-    MonitorSmartphone,
-    Twitter,
-    Heart,
-    Image,
-    Handshake,
-    HandMetal,
-    Plus,
-    Minus
-} from "lucide-astro";
+import { ButtonLink } from "@/components/ui/button-link";
+import Layout from "../layouts/Layout.astro";
 import Navbar from "../components/Navbar.astro";
 import Footer from "../components/Footer.astro";
-import GradientBackdrop from "../components/GradientBackdrop.astro";
-import LandingFileZone from "../components/LandingFileZone.svelte";
 
-const tweet = "I just used sendfa.st to send files between my devices. It's fast, secure and no registration required. Check it out at https://sendfa.st";
+export const prerender = false;
+const tweet = encodeURIComponent("Send files directly between devices with https://sendfa.st");
 ---
-<Layout title="SendFast • quick and easy file transfers">
+<Layout title="Sendfa.st • Send files from phone to laptop">
     <Navbar/>
-    <section class="md:min-h-screen bg-base-100 relative overflow-hidden">
-        <GradientBackdrop/>
-        <div class="relative z-10 max-w-6xl mx-auto flex flex-col items-center justify-center gap-16 lg:gap-20 px-8 py-12 lg:py-32">
-            <div class="relative z-10 mx-auto flex flex-col items-center justify-center gap-16 lg:gap-20 px-8 py-12 lg:py-32">
-                <div class="relative flex flex-col lg:flex-row gap-10 lg:gap-12 items-center justify-center text-center">
-                    <div class="flex flex-col gap-3">
-                        <h1 class="font-extrabold m-0 text-4xl md:text-5xl text-center lg:text-left">Send files from one device to another.</h1>
-                        <div>
-                            <p class="text-center lg:text-left text-base-content/80 text-lg md:text-xl">Instantly share images, videos, PDFs from one device to another. No file size limits. Complete privacy.</p>
-                        </div>
-                        <div class="mx-auto lg:mx-0">
-                            <ul class="flex flex-wrap gap-x-5 gap-y-3">
-                                <li class="flex items-center gap-2">
-                                    <Zap class="h-5"/>
-                                    Fast
-                                </li>
-                                <li class="flex items-center gap-2">
-                                    <MonitorSmartphone class="h-5"/>
-                                    Cross-platform
-                                </li>
-                                <li class="flex items-center gap-2">
-                                    <Shield class="h-5"/>
-                                    Secure
-                                </li>
-
-                                <li class="flex items-center gap-2">
-                                    <Handshake class="h-5"/>
-                                    Free
-                                </li>
-                            </ul>
-                        </div>
-                    </div>
-                    <LandingFileZone client:only="svelte"/>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <section class="bg-base-100 text-base-content" id="features">
-        <div class="max-w-5xl mx-auto px-8 py-16 md:py-32">
-            <h2 class="text-center font-extrabold text-4xl md:text-5xl tracking-tight mb-12 md:mb-20">Features</h2>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-                <div class="card card-bordered">
-                    <div class="card-body items-center">
-                        <div class="space-y-3">
-                            <Zap class="h-16 w-16"/>
-                        </div>
-                        <p class="text-2xl font-bold">Lightning Fast</p>
-                        <p class="text-center">Transfer files as fast as your wifi can handle.</p>
-                    </div>
-                </div>
-                <div class="card card-bordered">
-                    <div class="card-body items-center">
-                        <div class="space-y-3">
-                            <Shield class="h-16 w-16"/>
-                        </div>
-                        <p class="text-2xl font-bold">Secure & Private</p>
-                        <p class="text-center">Your data is fully end-to-end encrypted, sent straight to the other
-                            device</p>
-                    </div>
-                </div>
-                <div class="card card-bordered">
-                    <div class="card-body items-center">
-                        <div class="space-y-3">
-                            <MonitorSmartphone class="h-16 w-16"/>
-                        </div>
-                        <p class="text-2xl font-bold">Cross platform</p>
-                        <p class="text-center">Works seamlessly across all devices and operating systems.</p>
-                    </div>
-                </div>
-                <div class="card card-bordered">
-                    <div class="card-body items-center">
-                        <div class="space-y-3">
-                            <Handshake class="h-16 w-16"/>
-                        </div>
-                        <p class="text-2xl font-bold">Free</p>
-                        <p class="text-center">You can transfer your files for free.</p>
-                    </div>
-                </div>
-                <div class="card card-bordered">
-                    <div class="card-body items-center">
-                        <div class="space-y-3">
-                            <HandMetal class="h-16 w-16"/>
-                        </div>
-                        <p class="text-2xl font-bold">Easy to use</p>
-                        <p class="text-center">Transfer files without a complicated process</p>
-                    </div>
-                </div>
-                <div class="card card-bordered">
-                    <div class="card-body items-center">
-                        <div class="space-y-3">
-                            <Image class="h-16 w-16"/>
-                        </div>
-                        <p class="text-2xl font-bold">No data loss</p>
-                        <p class="text-center">All images and videos are sent without any compression</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <section class="bg-base-100 text-base-content" id="how-it-works">
-        <div class="flow-root max-w-5xl mx-auto px-8 py-16 md:py-32">
-            <h2 class="text-center font-extrabold text-4xl md:text-5xl tracking-tight mb-12 md:mb-20">How it works</h2>
-            <div class="-my-8 divide-y divide-gray-100">
-                <details class="group py-8 [&_summary::-webkit-details-marker]:hidden">
-                    <summary class="flex cursor-pointer items-center justify-between gap-1.5 text-gray-900">
-                        <h2 class="text-xl font-medium">1. Upload Your Files</h2>
-
-                        <span class="relative size-5 shrink-0 ">
-                            <Plus class="absolute inset-0 size-5 opacity-100 group-open:opacity-0"/>
-                            <Minus class="absolute inset-0 size-5 opacity-0 group-open:opacity-100"/>
-                        </span>
-                    </summary>
-
-                    <p class="mt-4 leading-relaxed text-gray-700">Simply drag and drop your files into Sendfa.st to get
-                        started with your transfer.</p>
-                </details>
-            </div>
-            <div class="-my-8 divide-y divide-gray-100">
-                <details class="group py-8 [&_summary::-webkit-details-marker]:hidden">
-                    <summary class="flex cursor-pointer items-center justify-between gap-1.5 text-gray-900">
-                        <h2 class="text-xl font-medium">2. Share Your Download Link</h2>
-
-                        <span class="relative size-5 shrink-0 ">
-                            <Plus class="absolute inset-0 size-5 opacity-100 group-open:opacity-0"/>
-                            <Minus class="absolute inset-0 size-5 opacity-0 group-open:opacity-100"/>
-                        </span>
-                    </summary>
-
-                    <p class="mt-4 leading-relaxed text-gray-700">Share the link with the person or device you want to
-                        transfer your files to.</p>
-                </details>
-            </div>
-            <div class="-my-8 divide-y divide-gray-100">
-                <details class="group py-8 [&_summary::-webkit-details-marker]:hidden">
-                    <summary class="flex cursor-pointer items-center justify-between gap-1.5 text-gray-900">
-                        <h2 class="text-xl font-medium">3. Accept & Start The Transfer</h2>
-
-                        <span class="relative size-5 shrink-0 ">
-                            <Plus class="absolute inset-0 size-5 opacity-100 group-open:opacity-0"/>
-                            <Minus class="absolute inset-0 size-5 opacity-0 group-open:opacity-100"/>
-                        </span>
-                    </summary>
-
-                    <p class="mt-4 leading-relaxed text-gray-700">Once the recipient accepts the files, the download
-                        will start automatically</p>
-                </details>
-            </div>
-            <div class="-my-8 divide-y divide-gray-100">
-                <details class="group py-8 [&_summary::-webkit-details-marker]:hidden">
-                    <summary class="flex cursor-pointer items-center justify-between gap-1.5 text-gray-900">
-                        <h2 class="text-xl font-medium">4. Files Transferred! 🎉</h2>
-
-                        <span class="relative size-5 shrink-0 ">
-                            <Plus class="absolute inset-0 size-5 opacity-100 group-open:opacity-0"/>
-                            <Minus class="absolute inset-0 size-5 opacity-0 group-open:opacity-100"/>
-                        </span>
-                    </summary>
-                    <p class="mt-4 leading-relaxed text-gray-700">Your files have been successfully sent & received.
-                        Congratulations on your smooth transfer</p>
-                </details>
-            </div>
-        </div>
-    </section>
-
-    <!--Support-->
-    <section class="bg-base-100 text-base-content" id="support">
-        <div class="max-w-5xl mx-auto px-8 py-16 md:py-32">
-            <h2 class="text-center font-extrabold text-4xl md:text-5xl tracking-tight mb-12 md:mb-20">Want to
-                support?</h2>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <div class="card card-bordered">
-                    <div class="card-body items-center">
-                        <div class="space-y-3">
-                            <Users class="h-16 w-16"/>
-                        </div>
-                        <p class="text-2xl font-bold">Share</p>
-                        <p class="text-center">Please help us by sharing the platform with friends, family and
-                            colleagues!</p>
-                        <a aria-label="twitter/x social media post" class="btn btn-square mt-3" target="_blank"
-                           href=`https://x.com/intent/tweet?text=${tweet}`>
-                            <Twitter/>
-                        </a>
-                    </div>
-                </div>
-                <div class="card card-bordered">
-                    <div class="card-body items-center">
-                        <div class="space-y-3">
-                            <Heart class="h-16 w-16"/>
-                        </div>
-                        <p class="text-2xl font-bold">Donate</p>
-                        <p class="text-center">Please consider donating a bit of money so I can keep the platform
-                            running ❤️</p>
-                        <a class="btn btn-primary w-full mt-3" href="/donate">Donate</a>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
+    <div class="landing">
+        <section class="transfer-intro">
+            <svg aria-hidden="true" width="70" height="56" viewBox="0 0 70 56" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+                <path d="M8 26 61 6 46 49 32 34 22 42 23 31Z M23 31 52 13 32 34 M22 42 32 34"/>
+            </svg>
+            <h1>Send large files between devices.</h1>
+            <p>Send photos, videos and documents in their original quality. All you need is a browser on each device.</p>
+            <ButtonLink href="/send" className="mt-8 min-h-11 px-6 py-2 text-lg">Send files</ButtonLink>
+        </section>
+        <section id="how-it-works">
+            <h2>How to send a file</h2>
+            <ol>
+                <li><h3>Choose your files.</h3><p>Open Sendfa.st on the device that has the files. Select one or several.</p></li>
+                <li><h3>Open the link on your other device.</h3><p>Copy the link to your laptop, or scan the QR code if you’re receiving on a phone.</p></li>
+                <li><h3>Start the download.</h3><p>Choose “Start download” on the receiving device. Keep both tabs open until the transfer finishes.</p></li>
+            </ol>
+        </section>
+        <section id="features">
+            <h2>Sending to someone else?</h2>
+            <p>Give them the link. They can download the original files over an encrypted connection while your tab is open. Neither of you needs an account.</p>
+        </section>
+        <section id="support">
+            <h2>Help keep Sendfa.st free</h2>
+            <p>You can <a href={`https://x.com/intent/tweet?text=${tweet}`}>share Sendfa.st on X</a> or <a href="/donate">chip in for running costs</a>.</p>
+        </section>
+    </div>
     <Footer/>
 </Layout>
+<style>
+    .landing {
+        padding-inline: 20px;
+        color: #000;
+        font: 400 16px/24px system-ui, sans-serif;
+    }
+    section { max-width: 40rem; margin-inline: auto; padding-block: 96px; }
+    section + section { border-top: 1px solid #e5e5e5; }
+    .transfer-intro { max-width: 64rem; text-align: center; padding-block: 64px 112px; }
+    svg { margin: 0 auto 52px; }
+    h1, h2, h3 { font-family: ui-rounded, "SF Pro Rounded", system-ui, sans-serif; font-weight: 500; }
+    @font-face {
+        font-family: "Ollama Rounded";
+        src: url("/fonts/OllamaRounded-latin.woff2") format("woff2");
+        font-weight: 100 900;
+        font-display: swap;
+    }
+    h1 {
+        font: 650 42px/1 "Ollama Rounded", ui-rounded, system-ui, sans-serif;
+        letter-spacing: -0.01em;
+        text-wrap: balance;
+    }
+    h2 { font-size: 30px; line-height: 36px; }
+    h3 { font-size: 16px; line-height: 24px; }
+    p { margin-top: 8px; color: #737373; }
+    .transfer-intro > p { max-width: 32rem; margin: 20px auto 0; font-size: 18px; line-height: 28px; text-wrap: balance; }
+    ol { margin-top: 32px; padding-left: 24px; list-style: decimal; }
+    li { padding-left: 8px; }
+    li + li { margin-top: 24px; }
+    p a { color: #000; text-decoration: underline; text-underline-offset: 3px; }
+    @media (min-width: 640px) {
+        .landing { padding-inline: 32px; }
+    }
+    @media (min-width: 768px) {
+        section { padding-block: 128px; }
+        .transfer-intro { padding-top: 88px; }
+        h1 { font-size: 72px; }
+        h2 { font-size: 40px; line-height: 46px; }
+        .transfer-intro > p { font-size: 19px; }
+    }
+</style>

@@ -1,5 +1,4 @@
 ---
-import GradientBackdrop from "../../components/GradientBackdrop.astro";
 export const prerender = false
 const {roomId} = Astro.params
 import FileReceiver from '../../components/FileReceiver.svelte'
@@ -8,7 +7,6 @@ import Layout from "../../layouts/Layout.astro";
 <Layout title="SendFast • Receive files">
     <section class="bg-base-100 relative overflow-hidden min-h-svh sm:min-h-screen max-h-svh justify-center content-center"
              id="Receive files">
-        <GradientBackdrop/>
         <div class="max-w-6xl flex flex-col items-center justify-center mx-auto">
             <FileReceiver RoomId={roomId} client:only="svelte"/>
         </div>

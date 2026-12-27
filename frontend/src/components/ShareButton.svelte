@@ -1,4 +1,5 @@
 <script lang="ts">
+    import TooltipButton from "./ui/TooltipButton.svelte";
     import {Share2Icon} from "lucide-svelte";
     import {addToast} from "../lib/toast.ts";
 
@@ -29,8 +30,6 @@
     }
 </script>
 
-<div class="tooltip tooltip-bottom" data-tip="Share link">
-    <button type="button" disabled={!link} onclick={shareLink} aria-label="Share link" class="btn btn-square bg-base-100">
-        <Share2Icon/>
-    </button>
-</div>
+<TooltipButton disabled={!link} onclick={shareLink} label="Share link">
+    <Share2Icon/>
+</TooltipButton>

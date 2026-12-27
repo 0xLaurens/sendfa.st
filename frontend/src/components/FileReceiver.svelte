@@ -1,4 +1,7 @@
 <script lang="ts">
+    import {buttonVariants} from "./ui/button-variants";
+    import Button from "./ui/Button.svelte";
+    import {cardClass, cardContentClass} from "./ui/card-style";
     import {formatFileSize} from "../util/filesize.ts";
     import {
         ChevronDownIcon, ChevronUpIcon, CircleXIcon, DownloadIcon,
@@ -51,8 +54,8 @@
 
 </script>
 
-<div class="card relative h-[100dvh] bg-base-100 w-screen sm:w-full sm:max-h-[calc(100dvh-2rem)] max-w-lg {($currentFileOffer?.files.length ?? 0) > previewFileLimit ? 'sm:h-[min(100dvh-2rem,40rem)]' : 'sm:h-auto'}">
-    <div class="card-body flex h-full min-h-0 flex-col gap-6">
+<div data-slot="card" class="{cardClass} relative h-[100dvh] w-screen sm:w-full sm:max-h-[calc(100dvh-2rem)] max-w-lg {($currentFileOffer?.files.length ?? 0) > previewFileLimit ? 'sm:h-[min(100dvh-2rem,40rem)]' : 'sm:h-auto'}">
+    <div data-slot="card-content" class="{cardContentClass} flex h-full min-h-0 flex-col gap-6">
         <div class="flex items-center space-x-4">
             <div class="bg-gray-100 p-2 rounded-full">
                 <ShareIcon class="h-6 w-6"/>
@@ -130,7 +133,7 @@
             {/if}
         </div>
         {#if $currentFileOffer && $currentFileOffer.files.length > previewFileLimit}
-            <button class="btn btn-neutral btn-sm absolute bottom-40 left-1/2 z-10 -translate-x-1/2 shadow-lg" aria-controls="offered-files" aria-expanded={showAllFiles} onclick={() => showAllFiles = !showAllFiles}>
+            <Button class="absolute bottom-40 left-1/2 z-10 -translate-x-1/2" aria-controls="offered-files" aria-expanded={showAllFiles} onclick={() => showAllFiles = !showAllFiles}>
                 {#if showAllFiles}
                     <ChevronUpIcon class="h-4 w-4"/>
                     Show less
@@ -138,7 +141,7 @@
                     <ChevronDownIcon class="h-4 w-4"/>
                     Show {$currentFileOffer.files.length - previewFileLimit} more file{$currentFileOffer.files.length - previewFileLimit === 1 ? "" : "s"}
                 {/if}
-            </button>
+            </Button>
         {/if}
         {#if $currentFileOffer}
             <div class="flex shrink-0 items-center justify-between rounded-box bg-base-200 px-4 py-3 text-sm text-base-content/70">
@@ -148,15 +151,15 @@
         {/if}
         <div class="flex shrink-0 flex-col gap-3">
             {#if $downloadFinished}
-                <a href="/donate" class="btn btn-primary w-full">
+                <a href="/donate" class={buttonVariants({className: "w-full"})}>
                     <HeartIcon class="h-5 w-5"/>
                     Donate
                 </a>
             {:else}
-                <button disabled={!$roomAdmitted || !$currentFileOffer} onclick={acceptFiles} class="btn btn-neutral w-full">
+                <Button disabled={!$roomAdmitted || !$currentFileOffer} onclick={acceptFiles} class="w-full">
                     <DownloadIcon class="h-5 w-5"/>
                     Start download
-                </button>
+                </Button>
             {/if}
         </div>
     </div>
