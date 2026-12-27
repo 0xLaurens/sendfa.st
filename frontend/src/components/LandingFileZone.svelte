@@ -1,4 +1,7 @@
 <script lang="ts">
+    import Button from "./ui/Button.svelte";
+    import {cardClass, cardContentClass} from "./ui/card-style";
+    import {inputClass} from "./ui/input-style";
     import {UploadIcon, XIcon} from "lucide-svelte";
     import type {ToastData} from "../types/toast.ts";
     import {addToast} from "../lib/toast.ts";
@@ -117,8 +120,8 @@
     }} class="hidden" type="file" multiple>
 
     {#if $filesUploaded}
-        <div class="card card-bordered card-compact bg-base-100">
-            <div class="card-body gap-4 text-left">
+        <div data-slot="card" class={cardClass}>
+            <div data-slot="card-content" class="{cardContentClass} flex flex-col gap-4 text-left">
                 <div>
                     <h2 class="text-xl font-semibold text-wrap">
                         {$filesUploaded.length > 1
@@ -128,7 +131,7 @@
                     <p>Total size: {formatFileSize($filesUploaded.reduce((total, file) => total + file.size, 0))}</p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <input aria-label="Sharing link" class="input input-bordered min-w-0 flex-1"
+                    <input data-slot="input" aria-label="Sharing link" class="{inputClass} flex-1"
                            class:animate-pulse={connecting} readonly disabled={!link}
                            value={link ?? (connecting ? "Connecting..." : "")}>
                     <ShareButton {link}/>
@@ -139,23 +142,21 @@
                 <p class="font-bold">Keep this page open while sending.</p>
                 {#if $connectionError}<p class="text-error">{$connectionError}</p>{/if}
                 {#if $connectionNotice}<p role="status">{$connectionNotice}</p>{/if}
-                <button type="button" onclick={() => fileInput.click()} class="btn btn-neutral w-full">
+                <Button type="button" onclick={() => fileInput.click()} class="w-full">
                     <UploadIcon class="h-5 w-5"/>
                     Change upload
-                </button>
-                <button type="button" onclick={cancelUpload} class="btn w-full">
+                </Button>
+                <Button type="button" onclick={cancelUpload} variant="outline" class="w-full">
                     <XIcon class="h-5 w-5"/>
                     Cancel upload
-                </button>
+                </Button>
             </div>
         </div>
     {:else}
-        <button type="button" onclick={() => fileInput.click()}
-                class="btn max-sm:btn-primary sm:card sm:card-bordered sm:flex-col sm:min-h-96 sm:w-full sm:justify-center sm:gap-6
-                       sm:bg-base-100 sm:text-base-content sm:hover:bg-base-100 sm:hover:scale-105">
-            <UploadIcon class="h-5 w-5 sm:h-16 sm:w-16"/>
-            <span class="sm:btn sm:btn-primary">Upload file(s)</span>
-            <span class="hidden sm:block">Or drop file(s)</span>
-        </button>
+        <Button type="button" onclick={() => fileInput.click()}
+                class="w-full">
+            <UploadIcon class="size-5"/> Upload file(s)
+        </Button>
+        <p class="mt-3 text-sm text-neutral-500">Or drop files anywhere on this page.</p>
     {/if}
 </div>

@@ -5,7 +5,6 @@ interface Props {
     title: string;
 }
 
-import '@fontsource-variable/gabarito';
 const {title} = Astro.props;
 const isApp = Astro.url.hostname === "app.sendfa.st";
 ---
@@ -44,13 +43,3 @@ const isApp = Astro.url.hostname === "app.sendfa.st";
 </main>
 </body>
 </html>
-
-<style is:global>
-    * {
-        font-family: 'Gabarito Variable', system-ui;
-    }
-
-    .btn-primary {
-        color: white;
-    }
-</style>
