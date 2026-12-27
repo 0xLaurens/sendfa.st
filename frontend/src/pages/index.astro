@@ -23,10 +23,37 @@ const tweet = encodeURIComponent("Send files directly between devices with https
         </section>
         <section id="how-it-works">
             <h2>How it works</h2>
-            <ol>
-                <li><h3>Choose your files</h3><p>Open SendFa.st and select one or more files.</p></li>
-                <li><h3>Share the link</h3><p>Share and open the link on another device.</p></li>
-                <li><h3>Download the files</h3><p>Start the download of the files.</p></li>
+            <ol role="list">
+                <li>
+                    <svg aria-hidden="true" viewBox="0 0 112 64">
+                        <rect x="22" y="10" width="36" height="46" rx="4" transform="rotate(-12 40 33)"/>
+                        <path fill="white" d="M37 5h25l12 12v34q0 4-4 4H37q-4 0-4-4V9q0-4 4-4Z"/>
+                        <path d="M62 5v12h12M42 25h23M42 33h14M42 41h10"/>
+                        <path fill="white" d="m63 32 29 10-12 4 5 12-6 3-5-12-8 9Z"/>
+                    </svg>
+                    <h3>1. Choose your files</h3>
+                    <p>Open SendFa.st and select one or more files.</p>
+                </li>
+                <li>
+                    <svg aria-hidden="true" viewBox="0 0 112 64">
+                        <rect x="3" y="13" width="23" height="43" rx="5"/>
+                        <path d="M12 51h5M60 49V23q0-4 4-4h35q4 0 4 4v26M54 49h55l-4 6H58Z"/>
+                        <path d="M8 6q35-9 58 7" stroke-dasharray="3 5"/>
+                        <path d="m57 14 9-1-3-9"/>
+                    </svg>
+                    <h3>2. Share the link</h3>
+                    <p>Share and open the link on another device.</p>
+                </li>
+                <li>
+                    <svg aria-hidden="true" viewBox="0 0 112 64">
+                        <path d="M20 53V17q0-4 4-4h18l7 8h35q4 0 4 4v28"/>
+                        <path fill="white" d="M24 58q-4 0-5-4l-5-23h84l-5 23q-1 4-5 4Z"/>
+                        <path stroke="white" stroke-width="9" d="M61 4v38m-11-11 11 11 11-11"/>
+                        <path d="M61 4v38m-11-11 11 11 11-11"/>
+                    </svg>
+                    <h3>3. Download the files</h3>
+                    <p>Start the download of the files.</p>
+                </li>
             </ol>
         </section>
         <section id="features">
@@ -117,16 +144,20 @@ const tweet = encodeURIComponent("Send files directly between devices with https
     h3 { font-size: 16px; line-height: 24px; }
     p { margin-top: 8px; color: #737373; }
     .transfer-intro > p { max-width: 32rem; margin: 20px auto 0; font-size: 18px; line-height: 28px; text-wrap: balance; }
-    ol { margin-top: 32px; padding-left: 24px; list-style: decimal; }
-    li { padding-left: 8px; }
-    li + li { margin-top: 24px; }
+    #how-it-works { max-width: 54rem; text-align: center; }
+    ol { display: grid; gap: 40px; margin-top: 40px; list-style: none; }
+    li { max-width: 17rem; margin-inline: auto; text-wrap: balance; }
+    ol svg { margin-inline: auto; }
+    @media (min-width: 768px) {
+        ol { grid-template-columns: repeat(3, 1fr); gap: 24px; }
+    }
     .features-grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
         gap: 48px 40px;
         margin-top: 40px;
     }
-    .features-grid svg {
+    ol svg, .features-grid svg {
         width: 112px;
         margin-bottom: 16px;
         fill: none;
