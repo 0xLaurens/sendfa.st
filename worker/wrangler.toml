@@ -21,11 +21,15 @@ new_sqlite_classes = ["Room"]
 
 [env.staging]
 name = "sendfast-signaling-staging"
+workers_dev = true
+routes = [
+  { pattern = "api-staging.sendfa.st", custom_domain = true }
+]
 
 [env.staging.vars]
 ROOM_CLEANUP_DIAGNOSTICS = "true"
 ROOM_WAKE_DIAGNOSTICS = "true"
-ALLOWED_ORIGINS = "https://sendfast-staging.laurens-weterings.workers.dev"
+ALLOWED_ORIGINS = "https://sendfast-staging.laurens-weterings.workers.dev,http://localhost:4321,http://app.sendfa.st:4321"
 MAX_ROOM_PEERS = "8"
 MAX_MESSAGE_BYTES = "65536"
 CREATIONS_PER_MINUTE = "10"
@@ -57,7 +61,7 @@ routes = [
 ]
 
 [env.production.vars]
-ALLOWED_ORIGINS = "https://sendfa.st"
+ALLOWED_ORIGINS = "https://sendfa.st,https://app.sendfa.st"
 MAX_ROOM_PEERS = "8"
 MAX_MESSAGE_BYTES = "65536"
 CREATIONS_PER_MINUTE = "10"

@@ -8,8 +8,8 @@ export const prerender = false;
 const tweet = encodeURIComponent("Send files directly between devices with https://sendfa.st");
 ---
 <Layout
-    title="Send large files between devices | Sendfa.st"
-    description="Send photos, videos and documents between phones and computers in your browser. Free to use, with no account, app or compression."
+    title="Send Large Files Free – No Signup or App | Sendfa.st"
+    description="Transfer large files directly between phones and computers. Send photos, videos and documents in original quality. Free, no signup, no installation."
 >
     <Navbar/>
     <div class="landing">
@@ -68,7 +68,7 @@ const tweet = encodeURIComponent("Send files directly between devices with https
                         <path d="m47 14 9 2-1-9"/>
                     </svg>
                     <h3>Send files between phones, tablets and computers</h3>
-                    <p>Move photos from your phone to your laptop, or send a document from your computer to someone’s phone. Use a web browser on each device.</p>
+                    <p>Move photos from your phone to your laptop, or send a document from your computer to someone’s phone.</p>
                 </div>
                 <div>
                     <svg aria-hidden="true" viewBox="0 0 112 64">
@@ -107,7 +107,7 @@ const tweet = encodeURIComponent("Send files directly between devices with https
                         <path d="M56 42v5"/>
                     </svg>
                     <h3>Transfer files over an encrypted connection</h3>
-                    <p>Files travel directly from one device to the other without being stored by Sendfa.st. Keep both browser tabs open until the download finishes.</p>
+                    <p>Files travel directly from one device to the other without being stored by Sendfa.st.</p>
                 </div>
             </div>
         </section>
@@ -119,31 +119,27 @@ const tweet = encodeURIComponent("Send files directly between devices with https
     <Footer/>
 </Layout>
 <style>
-    .landing {
-        padding-inline: 20px;
-        color: #000;
-        font: 400 16px/24px system-ui, sans-serif;
-    }
-    section { max-width: 40rem; margin-inline: auto; padding-block: 96px; }
+    section { width: calc(100% - 48px); max-width: 40rem; margin-inline: auto; padding-block: 88px; }
     section + section { border-top: 1px solid #e5e5e5; }
-    .transfer-intro { max-width: 64rem; text-align: center; padding-block: 64px 112px; }
+    .transfer-intro { width: calc(100% - 40px); max-width: 64rem; text-align: center; padding-block: 80px 128px; font-family: system-ui, sans-serif; }
     .transfer-intro svg { margin: 0 auto 52px; }
-    h1, h2, h3 { font-family: ui-rounded, "SF Pro Rounded", system-ui, sans-serif; font-weight: 500; }
-    @font-face {
-        font-family: "Ollama Rounded";
-        src: url("/fonts/OllamaRounded-latin.woff2") format("woff2");
-        font-weight: 100 900;
-        font-display: swap;
-    }
     h1 {
         font: 650 42px/1 "Ollama Rounded", ui-rounded, system-ui, sans-serif;
         letter-spacing: -0.01em;
         text-wrap: balance;
     }
     h2 { font-size: 30px; line-height: 36px; }
-    h3 { font-size: 16px; line-height: 24px; }
-    p { margin-top: 8px; color: #737373; }
+    h3 { font-size: 18px; line-height: 28px; }
+    p { margin-top: 8px; color: var(--muted-foreground); }
     .transfer-intro > p { max-width: 32rem; margin: 20px auto 0; font-size: 18px; line-height: 28px; text-wrap: balance; }
+    @media (min-width: 640px) {
+        .transfer-intro { width: calc(100% - 64px); }
+    }
+    @media (min-width: 768px) {
+        .transfer-intro { padding-block: 112px 160px; }
+        h1 { font-size: 72px; }
+        .transfer-intro > p { font-size: 19px; }
+    }
     #how-it-works { max-width: 54rem; text-align: center; }
     ol { display: grid; gap: 40px; margin-top: 40px; list-style: none; }
     li { max-width: 17rem; margin-inline: auto; text-wrap: balance; }
@@ -168,14 +164,4 @@ const tweet = encodeURIComponent("Send files directly between devices with https
     }
     .features-grid h3 { text-wrap: balance; }
     p a { color: #000; text-decoration: underline; text-underline-offset: 3px; }
-    @media (min-width: 640px) {
-        .landing { padding-inline: 32px; }
-    }
-    @media (min-width: 768px) {
-        section { padding-block: 128px; }
-        .transfer-intro { padding-top: 88px; }
-        h1 { font-size: 72px; }
-        h2 { font-size: 40px; line-height: 46px; }
-        .transfer-intro > p { font-size: 19px; }
-    }
 </style>

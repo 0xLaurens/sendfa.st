@@ -57,11 +57,11 @@
 <div data-slot="card" class="{cardClass} relative h-[100dvh] w-screen sm:w-full sm:max-h-[calc(100dvh-2rem)] max-w-lg {($currentFileOffer?.files.length ?? 0) > previewFileLimit ? 'sm:h-[min(100dvh-2rem,40rem)]' : 'sm:h-auto'}">
     <div data-slot="card-content" class="{cardContentClass} flex h-full min-h-0 flex-col gap-6">
         <div class="flex items-center space-x-4">
-            <div class="bg-gray-100 p-2 rounded-full">
+            <div class="bg-neutral-50 p-2 rounded-full">
                 <ShareIcon class="h-6 w-6"/>
             </div>
             <div>
-                <p class="text-2xl sm:text-3xl font-bold modal-title">File transfer</p>
+                <p class="text-2xl sm:text-3xl font-heading font-medium">File transfer</p>
             </div>
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto pb-28 pr-1">
@@ -69,14 +69,14 @@
             {#if $downloadFinished}
                 <div>
                 <p class="text-xl">Download finished!</p>
-                <p class="text-gray-500">Please consider donating! It helps the platform running ❤️</p>
+                <p class="text-muted-foreground">Please consider donating! It helps the platform running.</p>
 
             </div>
             {:else if $downloadCancelled}
                 <div>
                 <CircleXIcon class="w-32 h-32 mx-auto"/>
                 <p class="text-xl">Download cancelled</p>
-                <p class="text-gray-500">The download has been cancelled by the sender. <a class="link link-primary"
+                <p class="text-muted-foreground">The download has been cancelled by the sender. <a class="link link-primary"
                                                                                            href="/">Return to
                     homepage</a></p>
             </div>
@@ -110,7 +110,7 @@
                                     {/if}
                                     <span class="font-medium">{truncateFileName(file.name)}</span>
                                 </div>
-                                <span class="text-gray-500 text-sm">{formatFileSize(file.size)}</span>
+                                <span class="text-muted-foreground text-sm">{formatFileSize(file.size)}</span>
                             </div>
                         </li>
                     {/each}
@@ -120,7 +120,7 @@
                 <div>
                 <FrownIcon class="w-32 h-32 mx-auto"/>
                 <p class="text-xl">Invalid link</p>
-                <p class="text-gray-500">The link you received is incorrect. Please try again. <a
+                <p class="text-muted-foreground">The link you received is incorrect. Please try again. <a
                         class="link link-primary" href="/">Return to homepage</a></p>
             </div>
             {:else}

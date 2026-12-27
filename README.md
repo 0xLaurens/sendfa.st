@@ -53,6 +53,24 @@ Valid creation and upgrade attempts are counted separately per `CF-Connecting-IP
 
 ### Local Worker verification
 
+Production uses one frontend deployment for both `sendfa.st` (marketing) and
+`app.sendfa.st` (transfers). To roll out the split, deploy the signaling
+allowlist in `worker/wrangler.toml` first. In the existing production
+frontend's Cloudflare custom domains, keep `sendfa.st` and attach
+`app.sendfa.st` to the same deployment. Confirm HTTPS on both before
+publishing the new landing page. The landing page's **Send files** link goes
+to `/send`, which redirects from `sendfa.st` to the app homepage. On localhost
+and self-hosted installations, `/send` opens the dedicated sender directly.
+
+To check routing without changing DNS, build the frontend and run
+`bun run wrangler dev --local --config dist/server/wrangler.json --port 8793`
+from `frontend/`. In another terminal run `bash test/frontend-hosts.sh` there.
+
+To use the deployed staging API instead of a local signaling Worker, set
+`PUBLIC_WS_PROTOCOL=wss` and `PUBLIC_WS_HOST=api-staging.sendfa.st` in
+`frontend/.env` and restart the dev server. The custom domain takes effect
+after deploying the staging Worker.
+
 From `frontend/`, run `bun install --frozen-lockfile`. Start the Worker with its dedicated configuration:
 
 ```sh

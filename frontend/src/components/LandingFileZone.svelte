@@ -90,26 +90,13 @@
 />
 
 {#if isDragging && !$filesUploaded}
-    <div class="absolute z-50 h-screen w-screen bg-red-500 flex items-center justify-center"
+    <div class="fixed inset-4 z-50 rounded-xl border border-dashed border-neutral-300 bg-neutral-50 flex items-center justify-center"
          onclick={() => {setDragging(false)}}
          role="button"
          tabindex="0"
          onkeydown={(e) => {if (e.key === "Escape") setDragging(false)}}
     >
-        <div class="relative w-full h-full max-w-[85vw] max-h-[85vh] m-8">
-            <!-- Top-left corner -->
-            <div class="absolute top-0 left-0 w-16 h-16 border-t-[16px] border-l-[16px] border-white rounded-tl-3xl"></div>
-            <!-- Top-right corner -->
-            <div class="absolute top-0 right-0 w-16 h-16 border-t-[16px] border-r-[16px] border-white rounded-tr-3xl"></div>
-            <!-- Bottom-left corner -->
-            <div class="absolute bottom-0 left-0 w-16 h-16 border-b-[16px] border-l-[16px] border-white rounded-bl-3xl"></div>
-            <!-- Bottom-right corner -->
-            <div class="absolute bottom-0 right-0 w-16 h-16 border-b-[16px] border-r-[16px] border-white rounded-br-3xl"></div>
-
-            <div class="flex items-center justify-center h-full">
-                <h3 class="text-4xl lg:text-6xl  font-black text-white text-center">Drop files anywhere.</h3>
-            </div>
-        </div>
+        <h3 class="text-4xl text-center">Drop files anywhere.</h3>
     </div>
 {/if}
 
@@ -122,13 +109,13 @@
     {#if $filesUploaded}
         <div data-slot="card" class={cardClass}>
             <div data-slot="card-content" class="{cardContentClass} flex flex-col gap-4 text-left">
-                <div>
-                    <h2 class="text-xl font-semibold text-wrap">
+                <div class="flex min-h-12 items-center justify-between gap-3 rounded-full bg-neutral-50 px-5 font-mono">
+                    <h2 class="truncate font-mono text-base font-normal">
                         {$filesUploaded.length > 1
                             ? `Multiple files (${$filesUploaded.length})`
                             : truncateFileName($filesUploaded[0]?.name)}
                     </h2>
-                    <p>Total size: {formatFileSize($filesUploaded.reduce((total, file) => total + file.size, 0))}</p>
+                    <p class="shrink-0 text-muted-foreground">{formatFileSize($filesUploaded.reduce((total, file) => total + file.size, 0))}</p>
                 </div>
                 <div class="flex items-center gap-2">
                     <input data-slot="input" aria-label="Sharing link" class="{inputClass} flex-1"
@@ -139,7 +126,7 @@
                 {#if link}
                     <svg aria-label="Sharing link QR code" role="img" class="h-32 w-32 self-center" use:qr={{data: link}}/>
                 {/if}
-                <p class="font-bold">Keep this page open while sending.</p>
+                <p class="text-center text-muted-foreground">Keep this tab open. Sending starts when the recipient starts the download.</p>
                 {#if $connectionError}<p class="text-error">{$connectionError}</p>{/if}
                 {#if $connectionNotice}<p role="status">{$connectionNotice}</p>{/if}
                 <Button type="button" onclick={() => fileInput.click()} class="w-full">
@@ -155,7 +142,7 @@
     {:else}
         <Button type="button" onclick={() => fileInput.click()}
                 class="w-full">
-            <UploadIcon class="size-5"/> Upload file(s)
+            <UploadIcon class="size-5"/> Choose files
         </Button>
         <p class="mt-3 text-sm text-neutral-500">Or drop files anywhere on this page.</p>
     {/if}
