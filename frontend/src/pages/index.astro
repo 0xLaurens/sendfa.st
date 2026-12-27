@@ -7,7 +7,10 @@ import Footer from "../components/Footer.astro";
 export const prerender = false;
 const tweet = encodeURIComponent("Send files directly between devices with https://sendfa.st");
 ---
-<Layout title="Sendfa.st • Send files from phone to laptop">
+<Layout
+    title="Send large files between devices | Sendfa.st"
+    description="Send photos, videos and documents between phones and computers in your browser. Free to use, with no account, app or compression."
+>
     <Navbar/>
     <div class="landing">
         <section class="transfer-intro">
@@ -27,8 +30,59 @@ const tweet = encodeURIComponent("Send files directly between devices with https
             </ol>
         </section>
         <section id="features">
-            <h2>Sending to someone else?</h2>
-            <p>Give them the link. They can download the original files over an encrypted connection while your tab is open. Neither of you needs an account.</p>
+            <h2>What you can do with Sendfa.st</h2>
+            <p>Sendfa.st is a free way to send large files from one device to another. Send files to yourself or share them with someone else.</p>
+            <div class="features-grid">
+                <div>
+                    <svg aria-hidden="true" viewBox="0 0 112 64">
+                        <rect x="3" y="13" width="23" height="43" rx="5"/>
+                        <path d="M12 51h5M60 49V23q0-4 4-4h35q4 0 4 4v26M54 49h55l-4 6H58Z"/>
+                        <path d="M19 7Q41-5 55 15" stroke-dasharray="3 5"/>
+                        <path d="m47 14 9 2-1-9"/>
+                    </svg>
+                    <h3>Send files between phones, tablets and computers</h3>
+                    <p>Move photos from your phone to your laptop, or send a document from your computer to someone’s phone. Use a web browser on each device.</p>
+                </div>
+                <div>
+                    <svg aria-hidden="true" viewBox="0 0 112 64">
+                        <rect x="2" y="16" width="83" height="34" rx="10"/>
+                        <path d="m23 29 3-3a6 6 0 0 1 9 9l-3 3m-6-1-3 3a6 6 0 0 1-9-9l3-3m3 9 9-9M46 33h26"/>
+                        <path fill="white" d="m76 36 29 10-12 4-5 12Z"/>
+                        <path d="m94 26 6-6m-2 15h9M84 23v-9"/>
+                    </svg>
+                    <h3>Share files without an account</h3>
+                    <p>Send the download link to the person who needs the files. Neither of you needs to sign up or install an app.</p>
+                </div>
+                <div>
+                    <svg aria-hidden="true" viewBox="0 0 112 64">
+                        <g transform="rotate(-8 33 32)">
+                            <rect x="5" y="11" width="57" height="42" rx="5"/>
+                            <circle cx="20" cy="24" r="5"/>
+                            <path d="m5 46 14-10 8 6 17-17 18 18"/>
+                        </g>
+                        <g transform="rotate(6 72 38)">
+                            <rect fill="white" x="48" y="20" width="48" height="36" rx="5"/>
+                            <path d="M67 30v16l13-8Z"/>
+                        </g>
+                        <path d="M92 2q0 10 10 10-10 0-10 10 0-10-10-10 10 0 10-10Z"/>
+                    </svg>
+                    <h3>Send large files in their original quality</h3>
+                    <p>Share full-resolution photos, large videos and documents. Sendfa.st doesn’t compress or change your files.</p>
+                </div>
+                <div>
+                    <svg aria-hidden="true" viewBox="0 0 112 64">
+                        <path d="M7 35h98" stroke-dasharray="3 5"/>
+                        <circle cx="6" cy="35" r="4" fill="white"/>
+                        <circle cx="106" cy="35" r="4" fill="white"/>
+                        <path d="M44 25v-6a12 12 0 0 1 24 0v6"/>
+                        <rect x="37" y="25" width="38" height="32" rx="6" fill="white"/>
+                        <circle cx="56" cy="39" r="3"/>
+                        <path d="M56 42v5"/>
+                    </svg>
+                    <h3>Transfer files over an encrypted connection</h3>
+                    <p>Files travel directly from one device to the other without being stored by Sendfa.st. Keep both browser tabs open until the download finishes.</p>
+                </div>
+            </div>
         </section>
         <section id="support">
             <h2>Help keep Sendfa.st free</h2>
@@ -46,7 +100,7 @@ const tweet = encodeURIComponent("Send files directly between devices with https
     section { max-width: 40rem; margin-inline: auto; padding-block: 96px; }
     section + section { border-top: 1px solid #e5e5e5; }
     .transfer-intro { max-width: 64rem; text-align: center; padding-block: 64px 112px; }
-    svg { margin: 0 auto 52px; }
+    .transfer-intro svg { margin: 0 auto 52px; }
     h1, h2, h3 { font-family: ui-rounded, "SF Pro Rounded", system-ui, sans-serif; font-weight: 500; }
     @font-face {
         font-family: "Ollama Rounded";
@@ -66,6 +120,22 @@ const tweet = encodeURIComponent("Send files directly between devices with https
     ol { margin-top: 32px; padding-left: 24px; list-style: decimal; }
     li { padding-left: 8px; }
     li + li { margin-top: 24px; }
+    .features-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+        gap: 48px 40px;
+        margin-top: 40px;
+    }
+    .features-grid svg {
+        width: 112px;
+        margin-bottom: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+    .features-grid h3 { text-wrap: balance; }
     p a { color: #000; text-decoration: underline; text-underline-offset: 3px; }
     @media (min-width: 640px) {
         .landing { padding-inline: 32px; }
