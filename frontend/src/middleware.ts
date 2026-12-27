@@ -1,4 +1,5 @@
 import {defineMiddleware} from "astro:middleware";
+import {guides} from "./guides.mjs";
 
 export const onRequest = defineMiddleware(async ({url, redirect}, next) => {
     if (url.hostname === "sendfa.st" && /^\/send\/?$/.test(url.pathname)) {
@@ -12,7 +13,8 @@ export const onRequest = defineMiddleware(async ({url, redirect}, next) => {
     }
     if (url.hostname !== "app.sendfa.st") return next();
 
-    const marketingPage = /^\/(donate|tos|privacy-policy)\/?$/.test(url.pathname);
+    const marketingPage = /^\/(donate|tos|privacy-policy)\/?$/.test(url.pathname)
+        || guides.some(({slug}) => url.pathname === `/${slug}` || url.pathname === `/${slug}/`);
     const response = marketingPage
         ? redirect(`https://sendfa.st${url.pathname}${url.search}`, 308)
         : url.pathname === "/" ? await next(new URL(`/send${url.search}`, url)) : await next();

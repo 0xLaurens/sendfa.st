@@ -23,7 +23,7 @@ const isApp = Astro.url.hostname === "app.sendfa.st";
     <meta property="og:title" content={socialTitle}/>
     <meta property="og:description" content={metaDescription}/>
     <meta property="og:image" content="https://sendfa.st/sendfast.png"/>
-    <meta property="og:url" content="https://sendfa.st"/>
+    <meta property="og:url" content={new URL(isApp ? "/" : Astro.url.pathname, "https://sendfa.st")}/>
     <meta property="og:type" content="website"/>
 
     <meta name="twitter:card" content="summary_large_image"/>

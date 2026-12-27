@@ -7,6 +7,13 @@ get() {
 
 marketing=$(get sendfa.st /)
 [[ $marketing == *'href="/send"'* && $marketing != *'LandingFileZone'* ]]
+for slug in iphone-to-pc android-to-pc iphone-to-android send-large-files send-videos-without-losing-quality airdrop-alternative wetransfer-alternative share-files-without-registration p2p-file-transfer; do
+    [[ $marketing == *"href=\"/$slug/\""* ]]
+    guide=$(get sendfa.st "/$slug/")
+    [[ $guide == *"rel=\"canonical\" href=\"https://sendfa.st/$slug/\""* && $guide == *'href="/send"'* ]]
+done
+[[ $(get app.sendfa.st /iphone-to-pc/ -o /dev/null -w '%{http_code} %{redirect_url}') == \
+    '308 https://sendfa.st/iphone-to-pc/' ]]
 [[ $(get sendfa.st:8793 /send -o /dev/null -w '%{http_code} %{redirect_url}') == \
     '308 http://app.sendfa.st:8793/' ]]
 [[ $(get localhost /send) == *LandingFileZone* ]]

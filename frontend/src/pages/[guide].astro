@@ -1,0 +1,43 @@
+---
+import {ButtonLink} from "@/components/ui/button-link";
+import Navbar from "../components/Navbar.astro";
+import Footer from "../components/Footer.astro";
+import Layout from "../layouts/Layout.astro";
+import {guides} from "../guides.mjs";
+
+export const prerender = false;
+const guide = guides.find(({slug}) => slug === Astro.params.guide);
+if (!guide) return new Response(null, {status: 404});
+if (!Astro.url.pathname.endsWith("/")) return Astro.redirect(`/${guide.slug}/${Astro.url.search}`, 308);
+---
+<Layout title={`${guide.title} | Sendfa.st`} description={guide.description}>
+    <Navbar/>
+    <article class="mx-auto max-w-3xl px-6 pb-16">
+        <header class="py-16 text-center md:py-24">
+            <h1 class="text-balance text-4xl md:text-6xl">{guide.title}</h1>
+            <p class="mx-auto mt-5 max-w-xl text-pretty text-lg">{guide.description}</p>
+            <ButtonLink href="/send" className="mt-8 min-h-11 px-6 py-2 text-lg">Send files</ButtonLink>
+        </header>
+        <section>
+            <h2>How to transfer your files</h2>
+            <ol class="mt-6 list-decimal space-y-4 pl-6 marker:font-semibold">
+                {guide.steps.map(step => <li class="pl-2">{step}</li>)}
+            </ol>
+        </section>
+        <section>
+            <h2>Frequently asked questions</h2>
+            {guide.faq.map(([question, answer]) => (
+                <div class="mt-6">
+                    <h3 class="text-lg">{question}</h3>
+                    <p class="mt-2">{answer}</p>
+                </div>
+            ))}
+        </section>
+    </article>
+    <Footer/>
+</Layout>
+<style>
+    section { border-top: 1px solid #e5e5e5; padding-block: 3rem; }
+    h2 { font-size: 1.875rem; line-height: 1.2; }
+    p { color: var(--muted-foreground); }
+</style>
