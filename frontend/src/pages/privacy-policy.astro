@@ -1,4 +1,5 @@
 ---
+import { ButtonLink } from "@/components/ui/button-link";
 import Layout from "../layouts/Layout.astro";
 import {ArrowLeft} from "lucide-astro";
 ---
@@ -6,14 +7,14 @@ import {ArrowLeft} from "lucide-astro";
 
     <section class="max-w-2xl mx-auto">
         <div class="mt-5">
-            <a class="btn btn-ghost btn-lg" href="/">
+            <ButtonLink variant="ghost" href="/">
                 <ArrowLeft/>
                 Go Back
-            </a>
+            </ButtonLink>
         </div>
         <div class="p-10">
-            <h1 class="text-3xl font-extrabold pb-6">Privacy Policy</h1>
-            <pre class="leading-relaxed whitespace-pre-wrap">
+            <h1 class="text-3xl font-medium pb-6">Privacy Policy</h1>
+            <pre class="font-sans text-muted-foreground whitespace-pre-wrap wrap-anywhere">
 Privacy Policy for Sendfa.st
 
 Last updated: July 30, 2024

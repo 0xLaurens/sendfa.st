@@ -3,31 +3,32 @@ import "../styles/globals.css"
 import Toaster from "../components/toast/Toaster.svelte";
 interface Props {
     title: string;
+    description?: string;
 }
 
-import '@fontsource-variable/gabarito';
-const {title} = Astro.props;
+const {title, description} = Astro.props;
+const metaDescription = description ?? "Instantly share images, videos, PDFs from one device to another. No file size limits. Complete privacy.";
+const socialTitle = description ? title : "Sendfast - Fast, Secure File Sharing";
 const isApp = Astro.url.hostname === "app.sendfa.st";
 ---
 
 <html lang="en">
 <head>
     <meta charset="UTF-8"/>
-    <meta name="description"
-          content="Instantly share images, videos, PDFs from one device to another. No file size limits. Complete privacy."/>
+    <meta name="description" content={metaDescription}/>
     <meta name="viewport" content="width=device-width"/>
     <meta name="application-name" content="sendfast"/>
     <meta name="keywords" content="sendfast, transfer files, share files, p2p files, file sharing"/>
 
-    <meta property="og:title" content="Sendfast - Fast, Secure File Sharing"/>
-    <meta property="og:description" content="Instantly share images, videos, PDFs from one device to another. No file size limits. Complete privacy."/>
+    <meta property="og:title" content={socialTitle}/>
+    <meta property="og:description" content={metaDescription}/>
     <meta property="og:image" content="https://sendfa.st/sendfast.png"/>
-    <meta property="og:url" content="https://sendfa.st"/>
+    <meta property="og:url" content={new URL(isApp ? "/" : Astro.url.pathname, "https://sendfa.st")}/>
     <meta property="og:type" content="website"/>
 
     <meta name="twitter:card" content="summary_large_image"/>
-    <meta name="twitter:title" content="Sendfast - Fast, Secure File Sharing"/>
-    <meta name="twitter:description" content="Instantly share images, videos, PDFs from one device to another. No file size limits. Complete privacy."/>
+    <meta name="twitter:title" content={socialTitle}/>
+    <meta name="twitter:description" content={metaDescription}/>
     <meta name="twitter:image" content="https://sendfa.st/sendfast.png"/> <!-- Replace with actual image URL -->
 
     {!isApp && <link rel="canonical" href={new URL(Astro.url.pathname, "https://sendfa.st")}/>}
@@ -44,13 +45,3 @@ const isApp = Astro.url.hostname === "app.sendfa.st";
 </main>
 </body>
 </html>
-
-<style is:global>
-    * {
-        font-family: 'Gabarito Variable', system-ui;
-    }
-
-    .btn-primary {
-        color: white;
-    }
-</style>
