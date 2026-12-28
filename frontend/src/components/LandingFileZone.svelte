@@ -15,7 +15,10 @@
 
     let fileInput: HTMLInputElement;
     let origin = $state("");
-    let link = $derived($admittedRoomPath && origin ? origin + $admittedRoomPath : undefined);
+    const link = $derived.by(() => {
+        if ($admittedRoomPath && origin) return origin + $admittedRoomPath;
+        return undefined;
+    });
     let isDragging = $state(false);
     let debounceTimer: ReturnType<typeof setTimeout>;
     let manager: WebsocketManager;
@@ -46,7 +49,7 @@
         newRoom();
     }
 
-    let dragCounter: number = 0;
+    let dragCounter = 0;
 
     function setDragging(value: boolean) {
         clearTimeout(debounceTimer);
@@ -124,13 +127,17 @@
             <p class="text-muted-foreground">Share the link or scan the code.<br>Keep this tab open while sending.</p>
             <Button onclick={() => fileInput.click()} class="w-full">
                 <UploadIcon class="size-5"/>
-                {$filesUploaded ? "Change files" : "Choose files"}
+                {#if $filesUploaded}Change files{:else}Choose files{/if}
             </Button>
             <div class="flex min-h-10 items-center justify-center gap-2" aria-live="polite">
                 {#if $filesUploaded}
-                    <span class="truncate">{$filesUploaded.length > 1
-                        ? `${$filesUploaded.length} files`
-                        : truncateFileName($filesUploaded[0]?.name)}</span>
+                    <span class="truncate">
+                        {#if $filesUploaded.length > 1}
+                            {$filesUploaded.length} files
+                        {:else}
+                            {truncateFileName($filesUploaded[0]?.name)}
+                        {/if}
+                    </span>
                     <span class="shrink-0 text-muted-foreground">{formatFileSize($filesUploaded.reduce((total, file) => total + file.size, 0))}</span>
                     <Button onclick={cancelUpload} variant="outline" class="size-9 p-0" aria-label="Cancel upload" title="Cancel upload">
                         <XIcon/>

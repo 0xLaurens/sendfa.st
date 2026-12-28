@@ -15,9 +15,14 @@ export const onRequest = defineMiddleware(async ({url, redirect}, next) => {
 
     const marketingPage = /^\/(donate|tos|privacy-policy)\/?$/.test(url.pathname)
         || guides.some(({slug}) => url.pathname === `/${slug}` || url.pathname === `/${slug}/`);
-    const response = marketingPage
-        ? redirect(`https://sendfa.st${url.pathname}${url.search}`, 308)
-        : url.pathname === "/" ? await next(new URL(`/send${url.search}`, url)) : await next();
+    let response: Response;
+    if (marketingPage) {
+        response = redirect(`https://sendfa.st${url.pathname}${url.search}`, 308);
+    } else if (url.pathname === "/") {
+        response = await next(new URL(`/send${url.search}`, url));
+    } else {
+        response = await next();
+    }
     response.headers.set("X-Robots-Tag", "noindex");
     return response;
 });

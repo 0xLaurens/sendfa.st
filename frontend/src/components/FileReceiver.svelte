@@ -27,6 +27,18 @@
     let showAllFiles = $state(false);
     const previewFileLimit = 8;
     const files = $derived($currentFileOffer?.files ?? []);
+    const visibleFiles = $derived.by(() => {
+        if (showAllFiles) return files;
+        return files.slice(0, previewFileLimit);
+    });
+
+    function fileIcon(mime: string) {
+        if (mime.startsWith("image/")) return ImageIcon;
+        if (mime.startsWith("audio/")) return FileAudioIcon;
+        if (mime.startsWith("video/")) return FileVideoIcon;
+        return FileIcon;
+    }
+
     const ready = $derived(files.length > 0 && $isConnected && $checkedRoomCode &&
         !$downloadFinished && !$downloadCancelled && !$connectionError);
 
@@ -55,7 +67,7 @@
 <div data-slot="card" class="{cardClass} w-full max-w-lg max-h-dvh sm:max-h-[calc(100dvh-2rem)] sm:py-6">
     <div data-slot="card-content" class="{cardContentClass} flex min-h-0 flex-col gap-4 sm:px-6">
         {#if ready}
-            <h1 class="text-2xl sm:text-3xl">{files.length} {files.length === 1 ? "file" : "files"} ready</h1>
+            <h1 class="text-2xl sm:text-3xl">{files.length} file{#if files.length !== 1}s{/if} ready</h1>
         {:else}
         <div class="flex items-center space-x-4">
             <div class="bg-neutral-50 p-2 rounded-full">
@@ -93,10 +105,8 @@
             </div>
             {:else if ready}
                 <ul id="offered-files">
-                    {#each files.slice(0, showAllFiles ? undefined : previewFileLimit) as file (file)}
-                        {@const Icon = file.mime.startsWith("image/") ? ImageIcon :
-                            file.mime.startsWith("audio/") ? FileAudioIcon :
-                            file.mime.startsWith("video/") ? FileVideoIcon : FileIcon}
+                    {#each visibleFiles as file (file)}
+                        {@const Icon = fileIcon(file.mime)}
                         <li class="flex items-center gap-3 py-2">
                             <Icon class="size-5 shrink-0" aria-hidden="true"/>
                             <div class="min-w-0">
@@ -112,7 +122,7 @@
                         {#if showAllFiles}
                             <ChevronUpIcon/> Show less
                         {:else}
-                            <ChevronDownIcon/> Show {remaining} more file{remaining === 1 ? "" : "s"}
+                            <ChevronDownIcon/> Show {remaining} more file{#if remaining !== 1}s{/if}
                         {/if}
                     </Button>
                 {/if}
@@ -140,7 +150,7 @@
             <footer class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t pt-4">
                 <span class="text-muted-foreground">{formatFileSize(files.reduce((total, file) => total + file.size, 0))} total</span>
                 <Button disabled={!$roomAdmitted} onclick={acceptIncomingFileOffer} class="min-h-11 gap-2 px-4">
-                    <DownloadIcon/> {files.length === 1 ? "Download" : "Download all"}
+                    <DownloadIcon/> {#if files.length === 1}Download{:else}Download all{/if}
                 </Button>
             </footer>
         {/if}
