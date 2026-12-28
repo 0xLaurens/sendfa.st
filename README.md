@@ -2,6 +2,8 @@
 
 [Sendfa.st](https://sendfa.st) shares files directly between browsers over WebRTC. Choose files, share a link or QR code, and keep the sending tab open until the download finishes.
 
+![Sendfa.st landing page showing how to choose files, share a link, and download on another device](docs/landing.png)
+
 ## Repository
 
 - [`frontend/`](frontend/) — Astro website, file transfer app, and tests.
