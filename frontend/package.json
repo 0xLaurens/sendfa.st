@@ -54,6 +54,7 @@
     "wrangler": "^4.151.0"
   },
   "devDependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "@eslint/js": "10",
     "@svelte-put/qr": "^2.1.4",
     "@types/streamsaver": "^2.0.4",

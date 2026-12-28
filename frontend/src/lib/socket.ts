@@ -24,8 +24,10 @@ export const connectionNotice = atom<string | undefined>(undefined);
 export const downloadCancelled: WritableAtom<boolean> = atom(false);
 export const checkedRoomCode: WritableAtom<boolean> = atom(false);
 
-export const admittedRoomPath = computed([roomAdmitted, roomId], (admitted, id) =>
-    admitted && id ? `/r/${id}` : undefined);
+export const admittedRoomPath = computed([roomAdmitted, roomId], (admitted, id) => {
+    if (admitted && id) return `/r/${id}`;
+    return undefined;
+});
 
 class WebsocketManager {
     private socket: WebSocket | null = null;
@@ -77,7 +79,8 @@ class WebsocketManager {
                 try {
                     const status = await fetch(`${apiBase}${existingId}`, {cache: "no-store"});
                     if (lifecycle !== this.lifecycle) return;
-                    const failure: unknown = status.status === 404 || status.status === 400 ? await status.json() : null;
+                    let failure: unknown = null;
+                    if (status.status === 404 || status.status === 400) failure = await status.json();
                     if (lifecycle !== this.lifecycle) return;
                     if (isRecord(failure) && ((status.status === 404 && failure.exists === false) ||
                         (status.status === 400 && failure.error === "invalid_room_id"))) {

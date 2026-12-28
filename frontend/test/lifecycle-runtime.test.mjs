@@ -32,10 +32,13 @@ async function connect(id) {
     if (waiter) waiter(value); else queue.push(value);
   });
   socket.accept();
-  const message = () => queue.length ? Promise.resolve(queue.shift()) : new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(Error('message timeout')), 3000);
-    waiters.push(value => { clearTimeout(timer); resolve(value); });
-  });
+  const message = () => {
+    if (queue.length) return Promise.resolve(queue.shift());
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(Error('message timeout')), 3000);
+      waiters.push(value => { clearTimeout(timer); resolve(value); });
+    });
+  };
   return { socket, message, queue, identity: await message(), snapshot: await message() };
 }
 

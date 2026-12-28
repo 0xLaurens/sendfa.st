@@ -45,7 +45,7 @@ were read. No billing, DNS, alerts, logging, artifacts or tracker state were cha
   this branch's frontend to the Go server is not a rollback.
   [`frontend/.env.example`](../frontend/.env.example) targets the local Worker on port
   8787; the legacy Go service used 7331. Do not mistake either for production.
-- The [existing README verification record](../README.md#local-worker-verification)
+- The [archived verification record](https://github.com/0xlaurens/sendfa.st/blob/2e57f872e3d0a991a9ecec9aae1b636009ec55dc/README.md#local-worker-verification)
   includes successful local runtime tests and a two-Chromium, byte-matched
   69,000-byte transfer using the self-hosted frontend. It also records Cloudflare
   frontend dev failing with missing optimized modules and preview returning 500
@@ -83,7 +83,7 @@ were read. No billing, DNS, alerts, logging, artifacts or tracker state were cha
    status. Inspect the final browser URLs for a single `/api/websocket`.
 5. Preserve initial limits for validation: eight peers; 65,536-byte messages;
    ten creations/IP/minute; thirty upgrades/IP/minute; sixty frames/socket/second,
-   burst 120. Use the six variables documented in the [README](../README.md#abuse-limits).
+   burst 120. Use the six limit variables in the [Worker configuration](../worker/wrangler.toml).
    IP enforcement is per-isolate, transient and approximate, not a global budget
    control. A ninth peer gets an opaque, retryable upgrade failure in browsers.
 6. Resolve the Cloudflare frontend build/preview blockers and public endpoint

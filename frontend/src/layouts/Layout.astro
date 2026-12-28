@@ -8,8 +8,11 @@ interface Props {
 
 const {title, description} = Astro.props;
 const metaDescription = description ?? "Instantly share images, videos, PDFs from one device to another. No file size limits. Complete privacy.";
-const socialTitle = description ? title : "Sendfast - Fast, Secure File Sharing";
+let socialTitle = "Sendfast - Fast, Secure File Sharing";
+if (description) socialTitle = title;
 const isApp = Astro.url.hostname === "app.sendfa.st";
+let socialPath = Astro.url.pathname;
+if (isApp) socialPath = "/";
 ---
 
 <html lang="en">
@@ -23,7 +26,7 @@ const isApp = Astro.url.hostname === "app.sendfa.st";
     <meta property="og:title" content={socialTitle}/>
     <meta property="og:description" content={metaDescription}/>
     <meta property="og:image" content="https://sendfa.st/sendfast.png"/>
-    <meta property="og:url" content={new URL(isApp ? "/" : Astro.url.pathname, "https://sendfa.st")}/>
+    <meta property="og:url" content={new URL(socialPath, "https://sendfa.st")}/>
     <meta property="og:type" content="website"/>
 
     <meta name="twitter:card" content="summary_large_image"/>

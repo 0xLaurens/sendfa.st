@@ -1,3 +1,11 @@
+## Code standards
+
+- Keep strict TypeScript checks enabled. Infer obvious types and narrow unknown values instead of using `any`.
+- Use explicit branches instead of ternaries in JavaScript, TypeScript, JSX, Astro and Svelte templates.
+- Keep components and services focused on one responsibility. Keep templates simple and derive state with pure transformations.
+- Meet WCAG AA, including focus management, contrast and correct ARIA usage. UI changes must pass axe checks.
+- Limit ESLint suppressions to one line, name the rule and explain why it is necessary.
+
 ## Agent skills
 
 ### Issue tracker

@@ -1,6 +1,10 @@
 ---
 import {guides} from "../guides.mjs";
 const deviceGuides = new Set(["iphone-to-pc", "android-to-pc", "iphone-to-android", "airdrop-alternative"]);
+function currentPage(slug: string) {
+    if (slug === Astro.params.guide) return "page";
+    return undefined;
+}
 ---
 <footer class="border-t px-6 py-8 text-xs text-muted-foreground">
     <div class="mx-auto grid max-w-5xl gap-8 md:grid-cols-[1fr_1.5fr_1.5fr]">
@@ -17,7 +21,7 @@ const deviceGuides = new Set(["iphone-to-pc", "android-to-pc", "iphone-to-androi
             <nav aria-label={heading}>
                 <h2>{heading}</h2>
                 {guides.filter(({slug}) => deviceGuides.has(slug) === (index === 0)).map(({slug, title}) => (
-                    <a href={`/${slug}/`} aria-current={slug === Astro.params.guide ? "page" : undefined}>{title}</a>
+                    <a href={`/${slug}/`} aria-current={currentPage(slug)}>{title}</a>
                 ))}
             </nav>
         ))}
