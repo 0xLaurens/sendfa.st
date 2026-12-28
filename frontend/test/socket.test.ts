@@ -1,4 +1,5 @@
 import { FileOfferType, isFileOffer } from "../src/types/file.ts";
+import { connectTabs } from "../src/lib/tab-transfer.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/lib/webrtc.ts", () => ({
@@ -53,18 +54,57 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+it("transfers files between approved tabs without WebRTC and isolates other rooms", async () => {
+  const room = crypto.randomUUID();
+  const unrelated = vi.fn();
+  const received = Promise.withResolvers<File[]>();
+  const ready = Promise.withResolvers<BroadcastChannel>();
+  const closeOther = connectTabs(crypto.randomUUID(), unrelated, unrelated);
+  const closeSender = connectTabs(room, ready.resolve, vi.fn());
+  const closeReceiver = connectTabs(room, vi.fn(), received.resolve);
+  try {
+    (await ready.promise).postMessage([new File(["hello"], "hello.txt")]);
+    const [file] = await received.promise;
+    expect(file?.name).toBe("hello.txt");
+    expect(await file?.text()).toBe("hello");
+    expect(unrelated).not.toHaveBeenCalled();
+  } finally {
+    closeSender();
+    closeReceiver();
+    closeOther();
+  }
+});
+
+it("announces readiness once even when the incoming channel is already open", async () => {
+  const rtc = await vi.importActual<typeof import("../src/lib/webrtc.ts")>("../src/lib/webrtc.ts");
+  socketApi.identity.set({id:"receiver"});
+  const channel = {readyState:"open", send:vi.fn(), onopen:null as null | (() => void)};
+  vi.stubGlobal("RTCPeerConnection", class {
+    ondatachannel?: (event: {channel: typeof channel}) => void;
+    setRemoteDescription() { this.ondatachannel?.({channel}); }
+    createAnswer() { return {type:"answer"}; }
+    setLocalDescription() {}
+  });
+  await rtc.handleRtcOffer(null, "sender", {type:"offer"});
+  expect(channel.send).toHaveBeenCalledWith(JSON.stringify({userId:"receiver", type:FileOfferType.ReadyForOffer}));
+  channel.onopen?.();
+  expect(channel.send).toHaveBeenCalledTimes(1);
+});
+
 it("offers files once to a recipient who joined before selection", async () => {
   const rtc = await vi.importActual<typeof import("../src/lib/webrtc.ts")>("../src/lib/webrtc.ts");
   const { createFilesOffer, filesUploaded } = await import("../src/lib/file.ts");
   filesUploaded.set(null);
-  const channel = { readyState: "open", onmessage: null as null | ((event: {data: string}) => void) };
+  const channel = { readyState: "open", send: vi.fn(), onmessage: null as null | ((event: {data: string}) => void) };
   vi.stubGlobal("RTCPeerConnection", class {
     createDataChannel() { return channel; }
     createOffer() { return { type: "offer" }; }
     setLocalDescription() {}
   });
   await rtc.createRtcOffer(null, "recipient");
+  expect(channel.send).not.toHaveBeenCalled();
   channel.onmessage?.({ data: JSON.stringify({ type: FileOfferType.ReadyForOffer, userId: "recipient" }) });
+  expect(channel.send).toHaveBeenCalledTimes(1);
   expect(createFilesOffer).not.toHaveBeenCalled();
   const files = [new File(["hello"], "hello.txt")];
   rtc.selectFiles(files);

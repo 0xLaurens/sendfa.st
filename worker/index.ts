@@ -71,6 +71,28 @@ export default {
         : json({ error: "room_status_unavailable" }, 503, origin);
       return noStore(response);
     }
+    if (url.pathname === "/api/pair") {
+      if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return json({error:"upgrade_required"}, 426);
+      const input = url.searchParams.get("code");
+      if (input !== null && !/^\d{6}$/.test(input)) return json({error:"invalid_code"}, 400);
+      if (input !== null) {
+        const ip = request.headers.get("CF-Connecting-IP") ?? "local";
+        const limiter = env.ROOMS.get(env.ROOMS.idFromName(`attempts:${ip}`));
+        const result = await limiter.fetch("https://room.internal/attempt");
+        if (!result.ok) return result;
+      } else if (rateLimited(request, "create", limit(env.CREATIONS_PER_MINUTE, 10))) {
+        return json({error:"rate_limited"}, 429);
+      }
+      for (let i = 0; i < 5; i++) {
+        const code = input ?? digits(6);
+        const stub = env.ROOMS.get(env.ROOMS.idFromName(`pair:${code}`));
+        let path = "host";
+        if (input !== null) path = "join";
+        const response = await stub.fetch(new Request(`https://room.internal/${path}?code=${code}`, request));
+        if (response.status !== 409 || input !== null) return response;
+      }
+      return json({error:"busy"}, 503);
+    }
     if (url.pathname === "/api/websocket") {
       if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405, origin);
       if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return json({ error: "websocket_upgrade_required" }, 426, origin);
@@ -85,7 +107,15 @@ export default {
 };
 
 interface User { id: string; display_name: string; device_name: string }
-interface Peer { id: string; user: User; tokens?: number; updatedAt?: number }
+function digits(length: number) {
+  const range = 10 ** length;
+  let value: number;
+  do {
+    value = crypto.getRandomValues(new Uint32Array(1))[0];
+  } while (value >= Math.floor(2 ** 32 / range) * range);
+  return String(value % range).padStart(length, "0");
+}
+interface Peer { id: string; user: User; tokens?: number; updatedAt?: number; role?: "host" | "guest"; deadline?: number }
 const limit = (value: string | undefined, fallback: number) => {
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
@@ -133,6 +163,38 @@ export class Room {
   }
 
   async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname === "/attempt") {
+      const now = Date.now();
+      const recent = (await this.state.storage.get<number[]>("attempts") ?? []).filter(time => time > now - 60_000);
+      if (recent.length >= 5) return json({error:"rate_limited"}, 429);
+      await this.state.storage.put("attempts", [...recent, now]);
+      await this.scheduleExpiry(now + 60_000);
+      return new Response(null);
+    }
+    if (url.pathname === "/host" || url.pathname === "/join") {
+      const host = url.pathname === "/host";
+      const sockets = this.state.getWebSockets();
+      const owner = sockets.find(socket => this.peer(socket)?.role === "host");
+      if (host && sockets.length) return json({error:"busy"}, 409);
+      const deadline = owner && this.peer(owner)?.deadline;
+      if (!host && (!deadline || deadline <= Date.now() || sockets.length !== 1)) return json({error:"unavailable"}, 404);
+      const [client, server] = Object.values(new WebSocketPair());
+      const id = crypto.randomUUID();
+      const name = deviceLabel(request.headers.get("User-Agent") ?? "");
+      const user = {id, display_name:name, device_name:name};
+      const expires = deadline ?? Date.now() + 300_000;
+      this.state.acceptWebSocket(server);
+      if (host) {
+        server.serializeAttachment({id,user,role:"host",deadline:expires});
+        await this.scheduleExpiry(expires);
+        server.send(JSON.stringify({type:"INVITE", code:url.searchParams.get("code"), remaining:expires-Date.now()}));
+      } else {
+        server.serializeAttachment({id,user,role:"guest",deadline:expires});
+        this.broadcast({type:"PENDING", id, match:digits(4), remaining:expires-Date.now(), device:name});
+      }
+      return new Response(null, {status:101, webSocket:client});
+    }
     if (new URL(request.url).pathname === "/status") {
       const expiry = await this.state.storage.get<number>(this.expiryKey);
       return new Response(null, { status: expiry === 0 || (expiry !== undefined && expiry > Date.now()) ? 200 : 404 });
@@ -181,6 +243,22 @@ export class Room {
     try { message = JSON.parse(typeof raw === "string" ? raw : new TextDecoder().decode(raw)); } catch { socket.close(1003); return; }
     if (!message || typeof message !== "object" || Array.isArray(message) || typeof message.type !== "string") { socket.close(1003); return; }
     if (message.type === "LEAVE_ROOM") { await this.leave(socket); return; }
+    if (sender.deadline) {
+      if (sender.role !== "host" || message.type !== "APPROVE" || now >= sender.deadline) return;
+      const guestSocket = this.state.getWebSockets().find(ws => this.peer(ws)?.role === "guest");
+      if (!guestSocket) return;
+      const guest = this.peer(guestSocket);
+      if (!guest || guest.id !== message.id) return;
+      const room = {id:crypto.randomUUID(), user_count:2};
+      for (const [ws, peer, users] of [[socket, sender, []], [guestSocket, guest, [sender.user]]] as const) {
+        ws.serializeAttachment({...peer, deadline: undefined});
+        ws.send(JSON.stringify({type: "IDENTITY", user: peer.user}));
+        ws.send(JSON.stringify({type: "ROOM_JOINED", room, users}));
+      }
+      socket.send(JSON.stringify({type: "USER_JOINED", user: guest.user}));
+      await this.state.storage.deleteAlarm();
+      return;
+    }
     if (message.type === "CANCEL_DOWNLOAD") {
       if (Object.keys(message).some(key => key !== "type" && key !== "payload")) return;
       if (message.payload !== undefined && (!message.payload || typeof message.payload !== "object" || Array.isArray(message.payload) ||
@@ -208,6 +286,10 @@ export class Room {
   async webSocketClose(socket: WebSocket) { await this.leave(socket); }
   async webSocketError(socket: WebSocket) { await this.leave(socket); }
   async alarm() {
+    for (const socket of this.state.getWebSockets()) {
+      const deadline = this.peer(socket)?.deadline;
+      if (deadline && deadline <= Date.now()) await this.leave(socket);
+    }
     if (this.peers().length) return;
     const expires = await this.state.storage.get<number>(this.expiryKey);
     if (expires !== undefined && expires !== 0 && expires <= Date.now()) {
@@ -243,6 +325,14 @@ export class Room {
     if (!peer) return;
     socket.serializeAttachment(null);
     try { socket.close(); } catch {}
+    if (peer.role) {
+      for (const other of this.state.getWebSockets()) {
+        other.serializeAttachment(null);
+        try { other.close(); } catch {}
+      }
+      await this.state.storage.deleteAll();
+      return;
+    }
     this.broadcast({ type: "USER_LEFT", user: peer.user });
     if (!this.peers().length) {
       await this.scheduleExpiry(Date.now() + roomLifetimeMs);

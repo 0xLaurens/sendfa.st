@@ -19,6 +19,8 @@ export const room: WritableAtom<Room | undefined> = atom(undefined);
 export const roomId: WritableAtom<string | undefined> = atom(undefined);
 export const roomExists: WritableAtom<boolean> = atom(false);
 export const roomAdmitted = atom(false);
+export const invitation = atom<{code:string; expires:number} | undefined>();
+export const pending = atom<{id:string; match:string; device:string; expires:number} | undefined>();
 export const connectionError = atom<string | undefined>(undefined);
 export const connectionNotice = atom<string | undefined>(undefined);
 export const downloadCancelled: WritableAtom<boolean> = atom(false);
@@ -109,6 +111,16 @@ class WebsocketManager {
             socket.onclose = () => {
                 if (this.socket !== socket) return;
                 this.socket = null;
+                if (target.pathname === "/api/pair") {
+                    const expires = pending.get()?.expires ?? invitation.get()?.expires;
+                    const connected = roomAdmitted.get();
+                    this.close();
+                    if (connected) connectionError.set("Device disconnected.");
+                    else if (expires && expires <= Date.now() + 1000) connectionError.set("Code expired");
+                    else if (expires) connectionError.set("Connection request ended.");
+                    else connectionError.set("Could not connect. Check the code or wait a minute before trying again.");
+                    return;
+                }
                 if (roomAdmitted.get()) {
                     interruptTransfers();
                     connectionNotice.set("Connection lost. Interrupted transfers must be restarted after reconnecting.");
@@ -157,6 +169,8 @@ class WebsocketManager {
         closeAllWebRtcConnections();
         interruptTransfers();
         roomId.set(undefined);
+        invitation.set(undefined);
+        pending.set(undefined);
         roomAdmitted.set(false);
         isConnected.set(false);
         users.set([]);
@@ -169,6 +183,14 @@ class WebsocketManager {
     async handleMessages(data: unknown) {
         if (!isRecord(data)) return;
         switch (data.type) {
+            case "INVITE":
+                if (typeof data.code === "string" && typeof data.remaining === "number")
+                    invitation.set({code:data.code, expires:Date.now()+data.remaining});
+                break;
+            case "PENDING":
+                if (typeof data.id === "string" && typeof data.match === "string" && typeof data.device === "string" && typeof data.remaining === "number")
+                    pending.set({id:data.id, match:data.match, device:data.device, expires:Date.now()+data.remaining});
+                break;
             case "IDENTITY": {
                 if (hasId(data.user)) identity.set(data.user);
                 break;
@@ -178,6 +200,8 @@ class WebsocketManager {
                 if (!hasId(data.room) || !Array.isArray(roster) || !roster.every(hasId)) return;
                 if ("user_count" in data.room && typeof data.room.user_count !== "number") return;
                 downloadCancelled.set(false);
+                pending.set(undefined);
+                invitation.set(undefined);
                 checkedRoomCode.set(true);
                 room.set(data.room);
                 roomExists.set(true);

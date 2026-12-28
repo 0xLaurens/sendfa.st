@@ -10,8 +10,16 @@ const incomingFileOffers: WritableAtom<FileOffer[]> = atom([])
 export const currentFileOffer: WritableAtom<FileOffer | null> = atom(null)
 const offeredFiles = atom(new Map<string, File[]>)
 export const downloadFinished: WritableAtom<boolean> = atom(false)
+const tabFiles = new WeakMap<FileOffer, File[]>()
+
+export function receiveTabFiles(files: File[], from: string, to: string) {
+    const offer = makeOffer(files, from, to)
+    tabFiles.set(offer, files)
+    addIncomingFileOffer(offer)
+}
 
 export function addIncomingFileOffer(offer: FileOffer) {
+    downloadFinished.set(false)
     incomingFileOffers.set([...incomingFileOffers.get(), offer])
     if (currentFileOffer.get() === null) {
         currentFileOffer.set(offer)
@@ -21,6 +29,19 @@ export function addIncomingFileOffer(offer: FileOffer) {
 export function acceptIncomingFileOffer() {
     const offer = currentFileOffer.get()
     if (offer) {
+        const files = tabFiles.get(offer)
+        if (files) {
+            for (const file of files) {
+                const link = document.createElement("a")
+                const url = URL.createObjectURL(file)
+                link.href = url
+                link.download = file.name
+                link.click()
+                setTimeout(() => { URL.revokeObjectURL(url) }, 60000)
+            }
+            nextFileOffer()
+            return
+        }
         const connection = connections.get().get(offer.from)
         if (connection && connection.dataChannel) {
             offer.type = FileOfferType.AcceptOffer
@@ -75,6 +96,8 @@ export async function sendFile(fileOffer: FileOffer) {
     const file = offeredFiles.get().get(fileOffer.id)?.[fileOffer.currentFile]
     if (!file) return;
 
+    // Empty files need a data message too, so the receiver can finish the download.
+    if (!file.size) channel.send(new ArrayBuffer(0))
     const stream = file.stream()
     const reader = stream.getReader()
 
@@ -97,6 +120,14 @@ export async function sendFile(fileOffer: FileOffer) {
     }
 
     await readChunk()
+    const sent = offeredFiles.get().get(fileOffer.id)
+    if (sent && fileOffer.currentFile === sent.length - 1) {
+        offeredFiles.get().delete(fileOffer.id)
+        if (filesUploaded.get() === sent) {
+            connection.waitingForFiles = true
+            filesUploaded.set(null)
+        }
+    }
 }
 
 export async function buildFile(chunk: ArrayBuffer) {
@@ -129,8 +160,6 @@ export async function buildFile(chunk: ArrayBuffer) {
         writer = null
         accSize = 0
         if (offer.currentFile === offer.files.length - 1) {
-            downloadFinished.set(true)
-            currentFileOffer.set(null)
             nextFileOffer()
         }
         if (offer.currentFile < offer.files.length - 1) {
@@ -140,10 +169,8 @@ export async function buildFile(chunk: ArrayBuffer) {
     }
 }
 
-export function createFilesOffer(files: File[], target: string) {
-    const from = identity.get()?.id;
-    if (!from) return;
-    const offer: FileOffer = {
+function makeOffer(files: File[], from: string, target: string): FileOffer {
+    return {
         id: uuidv4(),
         type: FileOfferType.Offer,
         files: files.map(({name, size, type}) => ({name, size, mime: type})),
@@ -151,6 +178,12 @@ export function createFilesOffer(files: File[], target: string) {
         currentFile: 0,
         to: target,
     }
+}
+
+export function createFilesOffer(files: File[], target: string) {
+    const from = identity.get()?.id;
+    if (!from) return;
+    const offer = makeOffer(files, from, target)
     offeredFiles.set(new Map(offeredFiles.get()).set(offer.id, files))
 
     const connection = connections.get().get(target)

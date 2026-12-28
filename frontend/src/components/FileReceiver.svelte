@@ -43,12 +43,14 @@
         !$downloadFinished && !$downloadCancelled && !$connectionError);
 
     interface Props {
-        RoomId: undefined | string;
+        RoomId?: undefined | string;
+        paired?: boolean;
     }
 
-    let { RoomId }: Props = $props();
+    let { RoomId, paired = false }: Props = $props();
 
     onMount(() => {
+        if (paired) return;
         if (!RoomId) {
             console.error("RoomId is not defined");
         }
