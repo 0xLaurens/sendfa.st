@@ -10,7 +10,7 @@
         ImageIcon,
     } from "lucide-svelte";
     import TransferVisual from "./TransferVisual.svelte";
-    import DonationPrompt from "./DonationPrompt.svelte";
+    import TransferComplete from "./TransferComplete.svelte";
     import TransferStatus from "./TransferStatus.svelte";
     import {onDestroy, onMount} from "svelte";
     import WebsocketManager, {
@@ -89,13 +89,11 @@
                     <DownloadIcon/> {#if files.length === 1}Download{:else}Download all{/if}
                 </Button>
             </header>
+        {:else if $downloadFinished}
+            <TransferComplete {heading}/>
         {:else}
             <div class="flex flex-col items-center gap-3 text-center">
-                {#if $downloadFinished}
-                    <TransferVisual state="finished"/>
-                    <svelte:element this={heading} class="text-3xl tracking-tight">Transfer complete</svelte:element>
-                    <DonationPrompt/>
-                {:else if $downloadCancelled || $connectionError || ($isConnected && $checkedRoomCode && (!$roomExists || $room?.user_count === 1))}
+                {#if $downloadCancelled || $connectionError || ($isConnected && $checkedRoomCode && (!$roomExists || $room?.user_count === 1))}
                     {#if $downloadCancelled}
                         <TransferVisual state="cancelled"/>
                     {:else}

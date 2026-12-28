@@ -2,9 +2,9 @@
     import {onMount, tick} from "svelte";
     import {qr} from "@svelte-put/qr/svg";
     import {PinInput, REGEXP_ONLY_DIGITS} from "bits-ui";
-    import {CircleCheck, FileIcon, Plus, Send, Upload, X} from "lucide-svelte";
+    import {FileIcon, Plus, Send, Upload, X} from "lucide-svelte";
     import TransferVisual from "./TransferVisual.svelte";
-    import DonationPrompt from "./DonationPrompt.svelte";
+    import TransferComplete from "./TransferComplete.svelte";
     import TransferStatus from "./TransferStatus.svelte";
     import Button from "./ui/Button.svelte";
     import ShareButton from "./ShareButton.svelte";
@@ -131,8 +131,7 @@
     add(event.dataTransfer?.files);
 }}/>
 
-<div class="mx-auto flex w-full max-w-5xl flex-1 flex-col px-5 pb-28">
-    <section class="my-auto grid grid-cols-1 justify-items-center gap-5 py-2 text-center sm:gap-8 sm:py-6">
+<section class="mx-auto grid w-full max-w-5xl grid-cols-1 justify-items-center gap-5 px-5 pt-[clamp(0.5rem,calc(50svh-22rem),10rem)] pb-12 text-center sm:gap-8">
         {#if choosing}
             <div role="group" aria-label="Transfer direction" class="flex rounded-full bg-neutral-100 p-1">
                 <Button aria-pressed={!receiving} variant="ghost" class="h-10 w-28 transition-none aria-pressed:bg-primary aria-pressed:text-primary-foreground"
@@ -144,22 +143,18 @@
                     onclick={() => receiving = true}>Receive</Button>
             </div>
         {/if}
-        {#if !choosing && !connected}<TransferVisual state={visual}/>{/if}
-        <div class={["flex items-center gap-2", connected && "w-full max-w-xl text-left"]}>
-        {#if connected}<CircleCheck aria-hidden="true" class="size-5 shrink-0 text-green-700"/>{/if}
-        <h1 tabindex="-1" bind:this={heading} class={["outline-none", connected && "font-sans text-sm text-neutral-600 wrap-anywhere", !connected && "text-2xl tracking-tight sm:text-5xl"]}>
+        {#if !choosing && !connected}
+            <div class="grid min-h-12"><TransferVisual state={visual}/></div>
+        {/if}
+        <h1 tabindex="-1" bind:this={heading} class={["outline-none", connected && "sr-only", !connected && "text-2xl tracking-tight sm:text-5xl"]}>
             {#if $connectionError}{$connectionError}
             {:else if $roomAdmitted && !ready}Opening file transfer…
-            {:else if $roomAdmitted}Connected to {peer?.device_name ?? "device"}
+            {:else if $roomAdmitted}File transfer
             {:else if expired}Code expired
             {:else if $pending}Check both devices
             {:else if receiving}Enter their code
             {:else}Share this code{/if}
         </h1>
-        {#if connected}
-            <Button variant="link" class="ml-auto px-1 text-neutral-600" onclick={() => {drafts = []; start(receiving);}}>Disconnect</Button>
-        {/if}
-        </div>
         {#if $connectionError || expired}
             <Button onclick={() => start(receiving)}>{#if receiving}Try again{:else}Get new code{/if}</Button>
         {:else if $roomAdmitted && !ready}
@@ -168,10 +163,8 @@
             {#if incoming}
                 <FileReceiver paired/>
             {:else if sendComplete}
-                <div role="status" class="grid gap-2">
-                    <TransferVisual state="finished"/>
-                    <h2 class="text-3xl tracking-tight">Transfer complete</h2>
-                    <DonationPrompt/>
+                <div role="status" class="w-full max-w-xl">
+                    <TransferComplete/>
                 </div>
             {:else if receiving && !selection.length}
                 <TransferVisual state="waiting"/>
@@ -216,10 +209,10 @@
                 </Button>
             </form>
         {:else}
-            {#if code}
-                <div class="grid justify-items-center gap-3">
-                    <p class="font-heading text-[clamp(3rem,12vw,4.25rem)] leading-none font-semibold tabular-nums">{code.slice(0,3)} {code.slice(3)}</p>
-                    <div class="flex items-center gap-2 text-sm text-neutral-600">
+            <div class="grid grid-rows-[minmax(1em,auto)_auto_9rem] justify-items-center gap-3 text-[clamp(3rem,12vw,4.25rem)] sm:grid-rows-[minmax(1em,auto)_auto_10rem]">
+                {#if code}
+                    <p class="font-heading leading-none font-semibold tabular-nums">{code.slice(0,3)} {code.slice(3)}</p>
+                    <div class="flex min-h-9 items-center gap-2 text-sm text-neutral-600">
                         <svg aria-hidden="true" viewBox="0 0 20 20" class="size-5 -rotate-90" fill="none" stroke-width="2.5">
                             <circle cx="10" cy="10" r="8" stroke="#e5e5e5"/>
                             <circle cx="10" cy="10" r="8" stroke="currentColor" pathLength="300" stroke-dasharray="{seconds} 300"/>
@@ -227,13 +220,14 @@
                         <span class="tabular-nums">Expires in {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2,"0")}</span>
                         <ShareButton {link}/>
                     </div>
-                    <svg role="img" aria-label="Scan to request a connection" class="size-36 sm:size-40" use:qr={{data:link}}/>
-                </div>
-            {:else}<p role="status">Getting a code…</p>{/if}
+                    <svg role="img" aria-label="Scan to request a connection" class="h-full aspect-square" use:qr={{data:link}}/>
+                {:else}
+                    <p role="status" class="row-start-2 min-h-9 content-center text-base">Getting a code…</p>
+                {/if}
+            </div>
             {@render files()}
         {/if}
-    </section>
-</div>
+</section>
 
 {#snippet files()}
     <div class="grid w-full max-w-xl grid-cols-1 gap-4 text-left">
