@@ -11,8 +11,8 @@ const tweet = encodeURIComponent("Send files directly between devices with https
     title="Send Large Files Free – No Signup or App | Sendfa.st"
     description="Transfer large files directly between phones and computers. Send photos, videos and documents in original quality. Free, no signup, no installation."
 >
-    <Navbar/>
-    <div class="landing">
+    <div class="landing mx-auto max-w-[54rem]">
+        <Navbar/>
         <section class="transfer-intro">
             <svg aria-hidden="true" width="70" height="56" viewBox="0 0 70 56" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
                 <path d="M8 26 61 6 46 49 32 34 22 42 23 31Z M23 31 52 13 32 34 M22 42 32 34"/>
@@ -115,13 +115,15 @@ const tweet = encodeURIComponent("Send files directly between devices with https
             <h2>Help keep Sendfa.st free</h2>
             <p>You can <a href={`https://x.com/intent/tweet?text=${tweet}`}>share Sendfa.st on X</a> or <a href="/donate">chip in for running costs</a>.</p>
         </section>
+        <Footer/>
     </div>
-    <Footer/>
 </Layout>
 <style>
-    section { width: calc(100% - 48px); max-width: 40rem; margin-inline: auto; padding-block: 88px; }
+    .landing { width: calc(100% - 48px); }
+    .landing :global(header > nav), .landing :global(footer) { padding-inline: 0; }
+    section { padding-block: 88px; }
     section + section { border-top: 1px solid #e5e5e5; }
-    .transfer-intro { width: calc(100% - 40px); max-width: 64rem; text-align: center; padding-block: 80px 128px; font-family: system-ui, sans-serif; }
+    .transfer-intro { text-align: center; padding-block: 80px 128px; font-family: system-ui, sans-serif; }
     .transfer-intro svg { margin: 0 auto 52px; }
     h1 {
         font: 650 42px/1 "Ollama Rounded", ui-rounded, system-ui, sans-serif;
@@ -132,15 +134,12 @@ const tweet = encodeURIComponent("Send files directly between devices with https
     h3 { font-size: 18px; line-height: 28px; }
     p { margin-top: 8px; color: var(--muted-foreground); }
     .transfer-intro > p { max-width: 32rem; margin: 20px auto 0; font-size: 18px; line-height: 28px; text-wrap: balance; }
-    @media (min-width: 640px) {
-        .transfer-intro { width: calc(100% - 64px); }
-    }
     @media (min-width: 768px) {
         .transfer-intro { padding-block: 112px 160px; }
         h1 { font-size: 72px; }
         .transfer-intro > p { font-size: 19px; }
     }
-    #how-it-works { max-width: 54rem; text-align: center; }
+    #how-it-works { text-align: center; }
     ol { display: grid; gap: 40px; margin-top: 40px; list-style: none; }
     li { max-width: 17rem; margin-inline: auto; text-wrap: balance; }
     ol svg { margin-inline: auto; }
