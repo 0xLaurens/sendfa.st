@@ -1,152 +1,306 @@
 <script lang="ts">
+    import {onMount, tick} from "svelte";
+    import {qr} from "@svelte-put/qr/svg";
+    import {PinInput, REGEXP_ONLY_DIGITS} from "bits-ui";
+    import {FileIcon, Plus, Send, Upload, X} from "lucide-svelte";
+    import TransferVisual from "./TransferVisual.svelte";
+    import TransferComplete from "./TransferComplete.svelte";
+    import TransferStatus from "./TransferStatus.svelte";
     import Button from "./ui/Button.svelte";
-    import {cardClass, cardContentClass} from "./ui/card-style";
-    import {inputClass} from "./ui/input-style";
-    import {UploadIcon, XIcon} from "lucide-svelte";
-    import {formatFileSize} from "../util/filesize.js";
-    import WebsocketManager, {admittedRoomPath, connectionError, connectionNotice, sendCancelDownload} from "../lib/socket.ts";
-    import {onMount} from "svelte";
-    import {filesUploaded} from "../lib/file.ts";
-    import {selectFiles} from "../lib/webrtc.ts";
-    import {truncateFileName} from "../util/truncate.ts";
-    import {qr} from "@svelte-put/qr/svg"
     import ShareButton from "./ShareButton.svelte";
-    import RoomSkeleton from "./RoomSkeleton.svelte";
+    import FileReceiver from "./FileReceiver.svelte";
+    import {formatFileSize} from "../util/filesize";
+    import WebsocketManager, {connectionError, identity, invitation, pending, room, roomAdmitted, users} from "../lib/socket";
+    import {currentFileOffer, downloadFinished, filesUploaded, receiveTabFiles, sending, sent} from "../lib/file";
+    import {connectTabs} from "../lib/tab-transfer";
+    import {selectFiles, transferReady} from "../lib/webrtc";
 
-    let fileInput: HTMLInputElement;
-    let origin = $state("");
-    const link = $derived.by(() => {
-        if ($admittedRoomPath && origin) return origin + $admittedRoomPath;
-        return undefined;
-    });
-    let isDragging = $state(false);
-    let debounceTimer: ReturnType<typeof setTimeout>;
-    let manager: WebsocketManager;
+    const endpoint = `${import.meta.env.PUBLIC_WS_PROTOCOL}://${import.meta.env.PUBLIC_WS_HOST}/api/pair`;
+    let manager: WebsocketManager | undefined;
+    let input = $state("");
+    let receiving = $state(false);
+    let requesting = $state(false);
+    let now = $state(Date.now());
+    let picker = $state<HTMLInputElement>();
+    let heading: HTMLHeadingElement;
+    let drafts = $state<File[]>([]);
+    const code = $derived($invitation?.code ?? "");
+    const link = $derived(`${location.origin}/send#${code}`);
+    const expires = $derived($pending?.expires ?? $invitation?.expires);
+    const seconds = $derived(Math.min(300, Math.max(0, Math.ceil(((expires ?? now) - now)/1000))));
+    const expired = $derived(!$roomAdmitted && !!expires && !seconds && (!receiving || !!$pending));
+    const peer = $derived($users[0]);
+    let tab = $state<BroadcastChannel>();
+    const ready = $derived($transferReady || !!tab);
+    const connected = $derived($roomAdmitted && ready && !$connectionError);
+    let tabFiles = $state<File[] | null>(null);
+    let tabProgress = $state<"download-started" | "download-received">();
+    const outgoing = $derived($filesUploaded ?? tabFiles);
+    const incoming = $derived(connected && (!!$currentFileOffer || ($downloadFinished && !outgoing && !drafts.length)));
+    const selection = $derived(outgoing ?? drafts);
+    const sendComplete = $derived(($sent || tabProgress === "download-received") && !selection.length);
+    const device = $derived(peer?.device_name ?? "The other device");
 
-    onMount(() => {
-        origin = window.location.origin;
-        manager = new WebsocketManager(`${import.meta.env.PUBLIC_WS_PROTOCOL}://${import.meta.env.PUBLIC_WS_HOST}/api/websocket`, true);
-        void manager.connect();
+    $effect(() => {
+        const from = peer?.id;
+        const to = $identity?.id;
+        if (!$roomAdmitted || !$room || !from || !to || typeof BroadcastChannel === "undefined") return;
+        const close = connectTabs($room.id, channel => tab = channel,
+            (files, channel) => receiveTabFiles(files, from, to, channel), progress => {
+                if (!tabFiles) return;
+                if (progress === "download-failed") {
+                    connectionError.set("Transfer interrupted. Reconnect and try again.");
+                    return;
+                }
+                tabProgress = progress;
+                if (progress === "download-received") tabFiles = null;
+            });
         return () => {
-            filesUploaded.set(null);
-            manager.close();
+            close();
+            tab = undefined;
+            tabFiles = null;
+            tabProgress = undefined;
         };
     });
+    const choosing = $derived(!$roomAdmitted && !$pending && !expired && !$connectionError);
+    const visual = $derived.by(() => {
+        if ($connectionError) return "error";
+        if ($roomAdmitted) return "connecting";
+        if (expired) return "expired";
+        if ($pending) return "verify";
+        return "connecting";
+    });
 
-    function handleFilesSelected(files: FileList | null | undefined) {
-        if (!files?.length) return;
-        selectFiles(Array.from(files));
-    }
-
-    function newRoom() {
-        manager.close();
-        void manager.connect();
-    }
-
-    function cancelUpload() {
-        sendCancelDownload(manager.getWebSocket());
+    function start(receive: boolean, joinCode = "") {
+        manager?.close();
         filesUploaded.set(null);
-        newRoom();
-    }
-
-    let dragCounter = 0;
-
-    function setDragging(value: boolean) {
-        clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(() => { isDragging = value; }, 100);
-    }
-
-    function handleDragEnter(event: DragEvent): void {
-        event.preventDefault();
-        dragCounter++;
-        setDragging(true);
-    }
-
-    function handleDragLeave(event: DragEvent): void {
-        event.preventDefault();
-        dragCounter--;
-        if (dragCounter === 0) {
-            setDragging(false);
+        receiving = receive;
+        input = joinCode;
+        requesting = !!joinCode;
+        if (!receive || joinCode) {
+            let url = endpoint;
+            if (joinCode) url += `?code=${joinCode}`;
+            manager = new WebsocketManager(url);
+            void manager.connect();
         }
     }
 
-    function handleDragOver(event: DragEvent): void {
-        event.preventDefault();
-    }
+    $effect(() => {
+        if (!$roomAdmitted || ready) return;
+        const timer = setTimeout(() => {
+            manager?.close();
+            connectionError.set("Couldn’t open a file transfer connection. Try again on the same network.");
+        }, 20000);
+        return () => clearTimeout(timer);
+    });
 
-    function handleDrop(event: DragEvent): void {
-        event.preventDefault();
-        dragCounter = 0;
-        setDragging(false);
-        handleFilesSelected(event.dataTransfer?.files);
+    onMount(() => {
+        const shared = location.hash.slice(1);
+        if (/^\d{6}$/.test(shared)) {
+            history.replaceState(null, "", location.pathname);
+            start(true, shared);
+        } else start(shared === "receive");
+        const timer = setInterval(() => now = Date.now(), 250);
+        return () => {
+            clearInterval(timer);
+            manager?.close();
+            filesUploaded.set(null);
+        };
+    });
+
+    $effect(() => {
+        if (!choosing || receiving) {
+            void tick().then(() => {
+                if (choosing && receiving) document.getElementById("code")?.focus();
+                else heading?.focus();
+            });
+        }
+    });
+
+    function add(files?: FileList | null) {
+        if (!files?.length || (receiving && !$roomAdmitted) || outgoing) return;
+        downloadFinished.set(false);
+        sent.set(false);
+        tabProgress = undefined;
+        drafts.push(...files);
     }
 </script>
 
+<svelte:window ondragover={event => event.preventDefault()} ondrop={event => {
+    event.preventDefault();
+    add(event.dataTransfer?.files);
+}}/>
 
-<svelte:window
-        ondragenter={handleDragEnter}
-        ondragleave={handleDragLeave}
-        ondragover={handleDragOver}
-        ondrop={handleDrop}
-/>
-
-{#if isDragging && !$filesUploaded}
-    <div class="fixed inset-4 z-50 rounded-xl border border-dashed border-neutral-300 bg-neutral-50 flex items-center justify-center"
-         onclick={() => {setDragging(false)}}
-         role="button"
-         tabindex="0"
-         onkeydown={(e) => {if (e.key === "Escape") setDragging(false)}}
-    >
-        <h3 class="text-4xl text-center">Drop files anywhere.</h3>
-    </div>
-{/if}
-
-<div class="w-full min-w-0 max-w-sm">
-    <input bind:this={fileInput} onchange={() => {
-        handleFilesSelected(fileInput.files);
-        fileInput.value = "";
-    }} class="hidden" type="file" multiple>
-
-    <div data-slot="card" class={cardClass}>
-        <div data-slot="card-content" class="{cardContentClass} flex flex-col gap-4">
-            {#if $connectionError}
-                <div class="grid min-h-[212px] place-items-center">
-                    <p role="alert">{$connectionError}</p>
-                    <Button variant="outline" onclick={newRoom}>Create new room</Button>
+<section class={["mx-auto grid w-full max-w-5xl grid-cols-1 justify-items-center gap-5 pt-[clamp(0.5rem,calc(50svh-22rem),10rem)] pb-12 text-center sm:gap-8",
+    (choosing || connected) && "max-sm:min-h-0 max-sm:grow max-sm:pt-2 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]",
+    choosing && "max-sm:grid-rows-[1fr_auto]"]}>
+        {#if choosing}
+            <div role="group" aria-label="Transfer direction" class="flex rounded-full bg-neutral-100 p-1 max-sm:order-last">
+                <Button aria-pressed={!receiving} variant="ghost" class="h-11 w-28 transition-none aria-pressed:bg-primary aria-pressed:text-primary-foreground sm:h-10"
+                    onclick={() => {
+                        if (requesting || !manager?.getWebSocket()) start(false);
+                        else receiving = false;
+                    }}>Send</Button>
+                <Button aria-pressed={receiving} variant="ghost" class="h-11 w-28 transition-none aria-pressed:bg-primary aria-pressed:text-primary-foreground sm:h-10"
+                    onclick={() => receiving = true}>Receive</Button>
+            </div>
+        {/if}
+    <div class={["grid w-full grid-cols-1 justify-items-center gap-5 px-5 sm:gap-8",
+        choosing && "max-sm:overflow-y-auto max-sm:pb-2 max-sm:grid-rows-[minmax(2rem,1fr)_auto_1fr] max-sm:items-end",
+        connected && "max-sm:flex max-sm:flex-col max-sm:items-center max-sm:overflow-y-auto"]}>
+        {#if !choosing && !connected}
+            <div class="grid min-h-12"><TransferVisual state={visual}/></div>
+        {/if}
+        <h1 tabindex="-1" bind:this={heading} class={["outline-none", connected && "sr-only", !connected && "text-2xl tracking-tight sm:text-5xl"]}>
+            {#if $connectionError}{$connectionError}
+            {:else if $roomAdmitted && !ready}Opening file transfer…
+            {:else if $roomAdmitted}File transfer
+            {:else if expired}Code expired
+            {:else if $pending}Check both devices
+            {:else if receiving}Enter their code
+            {:else}Share this code{/if}
+        </h1>
+        {#if $connectionError || expired}
+            <Button onclick={() => start(receiving)}>{#if receiving}Try again{:else}Get new code{/if}</Button>
+        {:else if $roomAdmitted && !ready}
+            <Button variant="outline" onclick={() => start(receiving)}>Cancel</Button>
+        {:else if $roomAdmitted}
+            {#if incoming || !selection.length}
+                <div class="grid w-full shrink-0 justify-items-center gap-5 max-sm:my-auto sm:contents">
+                    {#if incoming}
+                        <FileReceiver paired/>
+                    {:else if sendComplete}
+                        <div role="status" class="w-full max-w-xl">
+                            <TransferComplete/>
+                        </div>
+                    {:else if receiving}
+                        <TransferVisual state="waiting"/>
+                        <p role="status">Waiting for files…</p>
+                    {:else}
+                        <div class="grid justify-items-center gap-5 sm:hidden">
+                            <TransferVisual state="offered"/>
+                            <p role="status">Connected to {peer?.device_name ?? "the other device"}</p>
+                        </div>
+                    {/if}
                 </div>
-            {:else if link}
-                <svg aria-label="Sharing link QR code" role="img" class="size-40 self-center" use:qr={{data: link}}/>
-                <div class="flex items-center gap-2">
-                    <input data-slot="input" aria-label="Sharing link" class="{inputClass} flex-1"
-                           readonly value={link} onclick={(event) => event.currentTarget.select()}>
-                    <ShareButton {link}/>
-                </div>
-            {:else}
-                <RoomSkeleton/>
             {/if}
-            <p class="text-muted-foreground">Share the link or scan the code.<br>Keep this tab open while sending.</p>
-            <Button onclick={() => fileInput.click()} class="w-full">
-                <UploadIcon class="size-5"/>
-                {#if $filesUploaded}Change files{:else}Choose files{/if}
-            </Button>
-            <div class="flex min-h-10 items-center justify-center gap-2" aria-live="polite">
-                {#if $filesUploaded}
-                    <span class="truncate">
-                        {#if $filesUploaded.length > 1}
-                            {$filesUploaded.length} files
-                        {:else}
-                            {truncateFileName($filesUploaded[0]?.name)}
-                        {/if}
-                    </span>
-                    <span class="shrink-0 text-muted-foreground">{formatFileSize($filesUploaded.reduce((total, file) => total + file.size, 0))}</span>
-                    <Button onclick={cancelUpload} variant="outline" class="size-9 p-0" aria-label="Cancel upload" title="Cancel upload">
-                        <XIcon/>
-                    </Button>
+            {@render files()}
+        {:else if $pending}
+            <p class="font-heading text-6xl tracking-widest">{$pending.match}</p>
+            {#if requesting}
+                <p role="status">Waiting for the other device to check this number and approve.</p>
+                <Button variant="outline" onclick={() => start(true)}>Cancel request</Button>
+            {:else}
+                <p>{$pending.device} wants to connect. Only approve if both numbers match.</p>
+                <div class="flex flex-wrap justify-center gap-3">
+                    <Button variant="outline" onclick={() => start(false)}>Decline</Button>
+                    <Button onclick={() => manager?.getWebSocket()?.send(JSON.stringify({type:"APPROVE", id:$pending?.id}))}>Numbers match, approve</Button>
+                </div>
+            {/if}
+        {:else if receiving}
+            <form class="grid w-full max-w-sm grid-cols-1 gap-5" onsubmit={event => {
+                event.preventDefault();
+                if (!requesting && /^\d{6}$/.test(input)) start(true, input);
+            }}>
+                <PinInput.Root inputId="code" maxlength={6} pattern={REGEXP_ONLY_DIGITS} bind:value={input}
+                    class="w-full" aria-label="Six-digit share code" disabled={requesting}
+                    pasteTransformer={text => text.replace(/[\s-]/g, "")}>
+                    {#snippet children({cells})}
+                        <div class="flex w-full items-center gap-1 sm:gap-2" aria-hidden="true">
+                            {#each cells as cell, i (cell)}
+                                {#if i === 3}<span class="h-0.5 w-3 rounded-full bg-neutral-500"></span>{/if}
+                                <PinInput.Cell {cell} class={["grid h-14 flex-1 place-items-center rounded-md border border-neutral-500 text-2xl leading-none tabular-nums",
+                                    cell.isActive && "ring-2 ring-ring"]}>
+                                    {cell.char ?? ""}
+                                    {#if cell.hasFakeCaret}<span class="h-6 w-px bg-foreground"></span>{/if}
+                                </PinInput.Cell>
+                            {/each}
+                        </div>
+                    {/snippet}
+                </PinInput.Root>
+                <Button class="h-12" type="submit" disabled={requesting || input.length !== 6}>
+                    {#if requesting}Connecting…{:else}Connect{/if}
+                </Button>
+            </form>
+        {:else}
+            <div class="grid grid-rows-[minmax(1em,auto)_auto_9rem] justify-items-center gap-3 text-[clamp(3rem,12vw,4.25rem)] sm:grid-rows-[minmax(1em,auto)_auto_10rem]">
+                {#if code}
+                    <p class="font-heading leading-none font-semibold tabular-nums">{code.slice(0,3)} {code.slice(3)}</p>
+                    <div class="flex min-h-9 items-center gap-2 text-sm text-neutral-600">
+                        <svg aria-hidden="true" viewBox="0 0 20 20" class="size-5 -rotate-90" fill="none" stroke-width="2.5">
+                            <circle cx="10" cy="10" r="8" stroke="#e5e5e5"/>
+                            <circle cx="10" cy="10" r="8" stroke="currentColor" pathLength="300" stroke-dasharray="{seconds} 300"/>
+                        </svg>
+                        <span class="tabular-nums">Expires in {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2,"0")}</span>
+                        <ShareButton {link}/>
+                    </div>
+                    <svg role="img" aria-label="Scan to request a connection" class="h-full aspect-square" use:qr={{data:link}}/>
                 {:else}
-                    <p class="text-muted-foreground">Or drop files anywhere on this page.</p>
+                    <p role="status" class="row-start-2 min-h-9 content-center text-base">Getting a code…</p>
                 {/if}
             </div>
-            {#if $connectionNotice}<p role="status">{$connectionNotice}</p>{/if}
-        </div>
+            {@render files()}
+        {/if}
     </div>
-</div>
+</section>
+
+{#snippet files()}
+    <div class={["grid w-full max-w-xl shrink-0 grid-cols-1 gap-4 text-left",
+        connected && selection.length > 0 && !incoming && "max-sm:my-auto",
+        connected && drafts.length > 0 && !incoming && "max-sm:grow max-sm:grid-rows-[1fr_auto_1fr]"]}>
+        {#if outgoing}
+            {#if $sending || tabProgress === "download-started"}
+                <TransferStatus message="{device} is downloading…"/>
+            {:else}
+                <TransferStatus waiting message="Waiting for {device} to download…"/>
+            {/if}
+        {:else}
+            <input hidden type="file" multiple bind:this={picker} onchange={({currentTarget}) => {add(currentTarget.files); currentTarget.value = "";}}/>
+        {/if}
+        {#if selection.length}
+            <div class="flex flex-wrap items-center justify-between gap-2 self-end">
+                <h2 class={["tracking-tight", connected && !incoming && !outgoing && "text-3xl sm:text-4xl", (!connected || incoming || outgoing) && "text-xl"]}>
+                    {selection.length} file{#if selection.length !== 1}s{/if}
+                    {#if !outgoing} selected{/if}
+                </h2>
+                {#if !outgoing}
+                    <Button variant="ghost" class="min-h-11 px-2" onclick={() => picker?.click()}><Plus/> Add files</Button>
+                {/if}
+            </div>
+            <ul class={["max-h-[36svh] divide-y overflow-y-auto border-y", choosing && "max-sm:max-h-none"]}>
+                {#each selection as file, i (i)}
+                    <li class="flex items-center gap-3 py-2">
+                        <FileIcon aria-hidden="true" class="size-5 shrink-0 text-neutral-600"/>
+                        <span class="min-w-0 flex-1 wrap-anywhere font-medium">{file.name}</span>
+                        <span class="text-sm whitespace-nowrap text-muted-foreground tabular-nums">{formatFileSize(file.size)}</span>
+                        {#if !outgoing}
+                            <Button variant="ghost" class="size-10 p-0" aria-label="Remove {file.name}" onclick={async () => {
+                                drafts.splice(i,1);
+                                await tick();
+                                if (document.activeElement === document.body) heading.focus();
+                            }}><X/></Button>
+                        {/if}
+                    </li>
+                {/each}
+            </ul>
+        {:else if incoming || (connected && (receiving || sendComplete))}
+            <Button variant="outline" class="min-h-11 justify-self-center" onclick={() => picker?.click()}><Upload/> Choose files to send</Button>
+        {:else}
+            <div class="grid justify-items-center gap-3 text-center">
+                <Button class="h-12" onclick={() => picker?.click()}><Upload/> Choose files</Button>
+                <p class="text-sm text-neutral-600 max-sm:hidden">Or drop files anywhere on this page.</p>
+            </div>
+        {/if}
+        {#if drafts.length && $roomAdmitted}
+            <Button class="min-h-11 self-end max-sm:h-12 sm:justify-self-end" onclick={() => {
+                downloadFinished.set(false);
+                if (!$transferReady && tab) {
+                    tab.postMessage([...drafts]);
+                    tabFiles = drafts;
+                }
+                else selectFiles([...drafts]);
+                drafts = [];
+            }}><Send aria-hidden="true"/> Send files</Button>
+        {:else if drafts.length}<p role="status" class="text-center text-sm text-neutral-600">Connect to send your selection.</p>{/if}
+    </div>
+{/snippet}

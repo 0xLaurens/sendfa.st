@@ -1,20 +1,15 @@
 ---
 import LandingFileZone from "../components/LandingFileZone.svelte";
-import RoomSkeleton from "../components/RoomSkeleton.svelte";
-import {cardClass, cardContentClass} from "../components/ui/card-style";
+import Navbar from "../components/Navbar.astro";
 import Layout from "../layouts/Layout.astro";
 
 export const prerender = false;
 ---
-    <Layout title="Send files • sendfa.st">
-        <section class="relative grid min-h-svh place-items-center overflow-hidden bg-base-100 px-4 py-12">
-            <div class="relative z-10 grid w-full justify-items-center gap-8 text-center">
-                <h1 class="text-4xl font-medium">Send files</h1>
-                <LandingFileZone client:only="svelte">
-                    <div slot="fallback" class:list={[cardClass, "h-[410px] w-full max-w-sm"]}>
-                        <div class={cardContentClass}><RoomSkeleton/></div>
-                    </div>
-                </LandingFileZone>
-            </div>
-        </section>
-    </Layout>
+<Layout title="Send files • sendfa.st">
+    <div class="flex flex-col max-sm:h-dvh sm:min-h-svh">
+        <div class="mx-auto w-[calc(100%-48px)] max-w-[54rem] [&_nav]:px-0">
+            <Navbar/>
+        </div>
+        <LandingFileZone client:only="svelte"/>
+    </div>
+</Layout>

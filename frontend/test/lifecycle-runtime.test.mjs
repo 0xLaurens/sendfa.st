@@ -23,7 +23,12 @@ async function create() {
   return (await response.json()).id;
 }
 async function connect(id) {
-  const response = await fetch(`/api/websocket?roomId=${id}`, { headers: { Upgrade: 'websocket' } });
+  const client = await openSocket(`/api/websocket?roomId=${id}`);
+  if (client.status) return client;
+  return {...client, identity: await client.message(), snapshot: await client.message()};
+}
+async function openSocket(path) {
+  const response = await fetch(path, { headers: { Upgrade: 'websocket' } });
   if (response.status !== 101) return { status: response.status };
   const socket = response.webSocket, queue = [], waiters = [];
   socket.addEventListener('message', event => {
@@ -39,8 +44,59 @@ async function connect(id) {
       waiters.push(value => { clearTimeout(timer); resolve(value); });
     });
   };
-  return { socket, message, queue, identity: await message(), snapshot: await message() };
+  return { socket, message, queue };
 }
+
+test('pairing requires host approval, consumes the code and limits repeated guesses', async () => {
+  const host = await openSocket('/api/pair');
+  const invite = await host.message();
+  assert.match(invite.code, /^\d{6}$/);
+  assert.equal(invite.remaining, 300000);
+  const path = `/api/pair?code=${invite.code}`;
+  const guest = await openSocket(path);
+  const pending = await host.message();
+  assert.match(pending.match, /^\d{4}$/);
+  assert.deepEqual(await guest.message(), pending);
+  guest.socket.send(JSON.stringify({type:'APPROVE', id:pending.id}));
+  guest.socket.send(JSON.stringify({type:'CANCEL_DOWNLOAD'}));
+  host.socket.send(JSON.stringify({type:'APPROVE', id:crypto.randomUUID()}));
+  const name = `pair:${invite.code}`;
+  await control(name, {});
+  await mf.unsafeEvictDurableObject('lifecycle', 'Room', {name, webSockets:'hibernate'});
+  assert.deepEqual(host.queue, []);
+  assert.deepEqual(guest.queue, []);
+  host.socket.send(JSON.stringify({type:'APPROVE', id:pending.id}));
+  for (const client of [host,guest]) {
+    assert.equal((await client.message()).type, 'IDENTITY');
+    assert.equal((await client.message()).type, 'ROOM_JOINED');
+  }
+  assert.equal((await host.message()).type, 'USER_JOINED');
+  for (const status of [404,404,404,404,429]) {
+    assert.equal((await openSocket(path)).status, status);
+  }
+  host.socket.close();
+  guest.socket.close();
+});
+
+test('pending approval expires exactly five minutes after creation, even before the alarm', async () => {
+  const time = 2000001000000;
+  await control(crypto.randomUUID(), {time});
+  const host = await openSocket('/api/pair');
+  const {code} = await host.message();
+  const name = `pair:${code}`;
+  await control(name, {time:time+299999});
+  const guest = await openSocket(`/api/pair?code=${code}`);
+  const pending = await host.message();
+  assert.equal(pending.remaining, 1);
+  await guest.message();
+  await control(name, {time:time+300000});
+  host.socket.send(JSON.stringify({type:'APPROVE', id:pending.id}));
+  const closed = new Promise(resolve => guest.socket.addEventListener('close', resolve));
+  await control(name, {alarm:1});
+  await closed;
+  assert.deepEqual(guest.queue, []);
+  assert.deepEqual(host.queue, []);
+});
 
 test('eviction reconstructs identities, roster, routing and one departure', async () => {
   const id = await create(), first = await connect(id), second = await connect(id);

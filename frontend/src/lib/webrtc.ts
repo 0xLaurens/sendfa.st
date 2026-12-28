@@ -1,13 +1,12 @@
 import {atom} from "nanostores";
 import type {Connection} from "../types/connection.ts";
-import {identity, room, sendWebRtcMessage} from "./socket.ts";
-import {addIncomingFileOffer, buildFile, createFilesOffer, filesUploaded, sendFile} from "./file.ts";
+import {connectionError, identity, room, sendWebRtcMessage} from "./socket.ts";
+import {addIncomingFileOffer, buildFile, confirmReceipt, createFilesOffer, filesUploaded, interruptTransfers, sendFile} from "./file.ts";
 import {isRecord} from "../types/message.ts";
 import {FileOfferType, isFileOffer} from "../types/file.ts";
-import type {ToastData} from "../types/toast.ts";
-import {addToast} from "./toast.ts";
 
 export const connections = atom(new Map<string, Connection>());
+export const transferReady = atom(false);
 
 export function selectFiles(files: File[]) {
     filesUploaded.set(files);
@@ -25,33 +24,47 @@ async function applyPendingIceCandidates(connection: Connection) {
     }
 }
 
-function _setupDataChannelListeners(connection: Connection) {
-    if (!connection.dataChannel) return;
-    connection.dataChannel.onopen = () => {
-        console.log("Data channel opened");
-        const isReceiver = filesUploaded.get() === null;
-        if (!isReceiver) return;
+function _setupDataChannelListeners(connection: Connection, incoming: boolean) {
+    const channel = connection.dataChannel;
+    if (!channel) return;
+    const announceReady = () => {
+        channel.onopen = null;
         const payload = {
             userId: identity.get()?.id,
             type: FileOfferType.ReadyForOffer
         }
-        connection.dataChannel?.send(JSON.stringify(payload));
+        channel.send(JSON.stringify(payload));
     }
 
-    connection.dataChannel.onclose = () => {
-        console.log("Data channel closed");
+    channel.onclose = () => {
+        if (connections.get().get(connection.target) === connection) transferReady.set(false);
+    };
+
+    function failTransfer() {
+        if (connections.get().get(connection.target) !== connection) return;
+        interruptTransfers();
+        connectionError.set("Transfer interrupted. Reconnect and try again.");
+        channel?.close();
     }
 
-    connection.dataChannel.onmessage = (event) => {
+    let remoteReady = false;
+    channel.onmessage = (event) => {
         if (typeof event.data === "string") {
             let data: unknown;
             try { data = JSON.parse(event.data); } catch { return; }
             if (!isRecord(data)) return;
             if (data.type === FileOfferType.ReadyForOffer) {
-                if (data.userId !== connection.target) return;
+                if (data.userId !== connection.target || remoteReady) return;
+                remoteReady = true;
+                if (!incoming) announceReady();
+                transferReady.set(true);
                 const files = filesUploaded.get();
                 if (files) createFilesOffer(files, connection.target);
                 else connection.waitingForFiles = true;
+                return;
+            }
+            if (data.type === FileOfferType.Received && typeof data.id === "string") {
+                confirmReceipt(data.id, connection.target);
                 return;
             }
             if (!isFileOffer(data)) return;
@@ -59,28 +72,21 @@ function _setupDataChannelListeners(connection: Connection) {
                 case FileOfferType.Offer:
                     addIncomingFileOffer(data);
                     break;
-                case FileOfferType.AcceptOffer: {
-                    const toast: ToastData = {
-                        id: Date.now(),
-                        type: "success",
-                        title: "File Transfer",
-                        description: "A user has started downloading"
-                    }
-                    addToast(toast);
-                    void sendFile(data).catch(console.error);
-                    break;
-                }
+                case FileOfferType.AcceptOffer:
                 case FileOfferType.RequestNextFile:
-                    console.log("Requesting next file");
-                    void sendFile(data).catch(console.error);
+                    void sendFile(data).catch(failTransfer);
                     break;
             }
         }
 
         if (event.data instanceof ArrayBuffer) {
-            void buildFile(event.data).catch(console.error);
+            void buildFile(event.data).catch(failTransfer);
         }
     }
+    // Let the incoming side speak first, once its message listener is installed.
+    if (!incoming) return;
+    if (channel.readyState === "open") announceReady();
+    else channel.onopen = announceReady;
 }
 
 function _setupPeerConnectionListeners(connection: Connection, socket: WebSocket | null) {
@@ -105,7 +111,7 @@ function _setupPeerConnectionListeners(connection: Connection, socket: WebSocket
         connection.dataChannel = event.channel;
         connection.dataChannel.binaryType = "arraybuffer";
 
-        _setupDataChannelListeners(connection);
+        _setupDataChannelListeners(connection, true);
     }
 
 }
@@ -122,7 +128,7 @@ export async function createRtcOffer(socket: WebSocket | null, target: string) {
     connection.dataChannel.binaryType = "arraybuffer";
 
     _setupPeerConnectionListeners(connection, socket);
-    _setupDataChannelListeners(connection);
+    _setupDataChannelListeners(connection, false);
 
 
     const offer = await connection.peerConnection.createOffer();
@@ -200,6 +206,7 @@ export function closeWebRtcConnection(target: string) {
 }
 
 export function closeAllWebRtcConnections() {
+    transferReady.set(false);
     connections.get().forEach((connection, target) => {
         connection.peerConnection.close();
         connection.dataChannel?.close();

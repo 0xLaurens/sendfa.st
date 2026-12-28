@@ -1,17 +1,17 @@
 <script lang="ts">
     import {buttonVariants} from "./ui/button-variants";
     import Button from "./ui/Button.svelte";
-    import {cardClass, cardContentClass} from "./ui/card-style";
     import {formatFileSize} from "../util/filesize.ts";
     import {
-        ChevronDownIcon, ChevronUpIcon, CircleXIcon, DownloadIcon,
+        ChevronDownIcon, ChevronUpIcon, DownloadIcon,
         FileAudioIcon,
         FileIcon,
-        FileVideoIcon, FrownIcon, HeartIcon,
+        FileVideoIcon,
         ImageIcon,
-        Loader2Icon,
-        ShareIcon,
     } from "lucide-svelte";
+    import TransferVisual from "./TransferVisual.svelte";
+    import TransferComplete from "./TransferComplete.svelte";
+    import TransferStatus from "./TransferStatus.svelte";
     import {onDestroy, onMount} from "svelte";
     import WebsocketManager, {
         checkedRoomCode,
@@ -21,12 +21,17 @@
         isConnected, room,
         roomAdmitted, roomExists, roomId,
     } from "../lib/socket.ts";
-    import {acceptIncomingFileOffer, currentFileOffer, downloadFinished} from "../lib/file.ts";
+    import {acceptIncomingFileOffer, currentFileOffer, downloading, downloadFinished} from "../lib/file.ts";
 
     let manager: WebsocketManager;
     let showAllFiles = $state(false);
     const previewFileLimit = 8;
     const files = $derived($currentFileOffer?.files ?? []);
+    const total = $derived(files.reduce((sum, file) => sum + file.size, 0));
+    const heading = $derived.by(() => {
+        if (paired) return "h2";
+        return "h1";
+    });
     const visibleFiles = $derived.by(() => {
         if (showAllFiles) return files;
         return files.slice(0, previewFileLimit);
@@ -43,12 +48,14 @@
         !$downloadFinished && !$downloadCancelled && !$connectionError);
 
     interface Props {
-        RoomId: undefined | string;
+        RoomId?: undefined | string;
+        paired?: boolean;
     }
 
-    let { RoomId }: Props = $props();
+    let { RoomId, paired = false }: Props = $props();
 
     onMount(() => {
+        if (paired) return;
         if (!RoomId) {
             console.error("RoomId is not defined");
         }
@@ -64,55 +71,63 @@
 
 </script>
 
-<div data-slot="card" class="{cardClass} w-full max-w-lg max-h-dvh sm:max-h-[calc(100dvh-2rem)] sm:py-6">
-    <div data-slot="card-content" class="{cardContentClass} flex min-h-0 flex-col gap-4 sm:px-6">
-        {#if ready}
-            <h1 class="text-2xl sm:text-3xl">{files.length} file{#if files.length !== 1}s{/if} ready</h1>
-        {:else}
-        <div class="flex items-center space-x-4">
-            <div class="bg-neutral-50 p-2 rounded-full">
-                <ShareIcon class="h-6 w-6"/>
-            </div>
-            <div>
-                <p class="text-2xl sm:text-3xl font-heading font-medium">File transfer</p>
-            </div>
-        </div>
-        {/if}
-        <div class="min-h-0 overflow-y-auto">
-            {#if $connectionNotice}<p role="status" class="pb-3">{$connectionNotice}</p>{/if}
-            {#if $downloadFinished}
+<div class="w-full min-w-0 max-w-xl text-left">
+    {#if $connectionNotice}<p role="status" class="pb-3">{$connectionNotice}</p>{/if}
+    <div aria-live="polite">
+        {#if ready && $downloading}
+            <div class="mb-5"><TransferStatus message="Downloading…"/></div>
+        {:else if ready}
+            <div class="mb-5"><TransferVisual state="ready"/></div>
+            <header class="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                <p class="text-xl">Download finished!</p>
-                <p class="text-muted-foreground">Please consider donating! It helps the platform running.</p>
-
-            </div>
-            {:else if $downloadCancelled}
-                <div>
-                <CircleXIcon class="w-32 h-32 mx-auto"/>
-                <p class="text-xl">Download cancelled</p>
-                <p class="text-muted-foreground">The download has been cancelled by the sender. <a class="link link-primary"
-                                                                                           href="/">Return to
-                    homepage</a></p>
-            </div>
-            {:else if $connectionError}
-                <p class="text-lg text-error">{$connectionError}</p>
-            {:else if $isConnected === false || $checkedRoomCode === false}
-                <div>
-                <div class="flex flex-row gap-3">
-                    <Loader2Icon class="animate-spin"/>
-                    <p class="text-base-content/70 text-lg">Setting up the connection</p>
+                    <svelte:element this={heading} class="text-3xl tracking-tight sm:text-4xl">{files.length} file{#if files.length !== 1}s{/if} ready</svelte:element>
+                    {#if !paired || files.length > 1}
+                        <p class="mt-1 text-sm text-muted-foreground">{formatFileSize(total)} total</p>
+                    {/if}
                 </div>
+                <Button disabled={!$roomAdmitted} onclick={acceptIncomingFileOffer} class="min-h-11">
+                    <DownloadIcon/> {#if files.length === 1}Download{:else}Download all{/if}
+                </Button>
+            </header>
+        {:else if $downloadFinished}
+            <TransferComplete {heading}/>
+        {:else}
+            <div class="flex flex-col items-center gap-3 text-center">
+                {#if $downloadCancelled || $connectionError || ($isConnected && $checkedRoomCode && (!$roomExists || $room?.user_count === 1))}
+                    {#if $downloadCancelled}
+                        <TransferVisual state="cancelled"/>
+                    {:else}
+                        <TransferVisual state="error"/>
+                    {/if}
+                    <svelte:element this={heading} class="text-3xl tracking-tight [overflow-wrap:anywhere]">
+                        {#if $downloadCancelled}The sender cancelled the download
+                        {:else if $connectionError}{$connectionError}
+                        {:else}Invalid link{/if}
+                    </svelte:element>
+                    <a href="/" class={buttonVariants({variant: "outline", className: "min-h-11"})}>Return to homepage</a>
+                {:else}
+                    {#if !$isConnected || !$checkedRoomCode}
+                        <TransferVisual state="connecting"/>
+                    {:else}
+                        <TransferVisual state="waiting"/>
+                    {/if}
+                    <svelte:element this={heading} class="text-3xl tracking-tight">
+                        {#if !$isConnected || !$checkedRoomCode}Setting up the connection
+                        {:else}Waiting for files…{/if}
+                    </svelte:element>
+                {/if}
             </div>
-            {:else if ready}
-                <ul id="offered-files">
+        {/if}
+    </div>
+    {#if ready}
+        <div class="max-h-[55svh] overflow-y-auto border-y">
+                <ul id="offered-files" class="divide-y">
                     {#each visibleFiles as file (file)}
                         {@const Icon = fileIcon(file.mime)}
-                        <li class="flex items-center gap-3 py-2">
-                            <Icon class="size-5 shrink-0" aria-hidden="true"/>
-                            <div class="min-w-0">
-                                <p class="font-medium [overflow-wrap:anywhere]">{file.name}</p>
-                                <p class="text-sm text-muted-foreground">{formatFileSize(file.size)}</p>
-                            </div>
+                        <li class="flex items-center gap-3 py-3">
+                            <Icon class="size-10 shrink-0 rounded-lg bg-muted p-2.5" aria-hidden="true"/>
+                            <p class="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{file.name}</p>
+                            <p class="shrink-0 text-sm tabular-nums text-muted-foreground">{formatFileSize(file.size)}</p>
                         </li>
                     {/each}
                 </ul>
@@ -126,33 +141,6 @@
                         {/if}
                     </Button>
                 {/if}
-            {:else if ($roomExists === false && $checkedRoomCode && $isConnected) || $room?.user_count === 1}
-                <div>
-                <FrownIcon class="w-32 h-32 mx-auto"/>
-                <p class="text-xl">Invalid link</p>
-                <p class="text-muted-foreground">The link you received is incorrect. Please try again. <a
-                        class="link link-primary" href="/">Return to homepage</a></p>
-            </div>
-            {:else}
-                <div>
-                <div class="flex flex-row gap-3">
-                    <Loader2Icon class="animate-spin"/>
-                    <p class="text-base-content/70 text-lg">Waiting for file(s)...</p>
-                </div>
-            </div>
-            {/if}
         </div>
-        {#if $downloadFinished}
-            <a href="/donate" class={buttonVariants({className: "w-full"})}>
-                <HeartIcon/> Donate
-            </a>
-        {:else if ready}
-            <footer class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t pt-4">
-                <span class="text-muted-foreground">{formatFileSize(files.reduce((total, file) => total + file.size, 0))} total</span>
-                <Button disabled={!$roomAdmitted} onclick={acceptIncomingFileOffer} class="min-h-11 gap-2 px-4">
-                    <DownloadIcon/> {#if files.length === 1}Download{:else}Download all{/if}
-                </Button>
-            </footer>
-        {/if}
-    </div>
+    {/if}
 </div>
