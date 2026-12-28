@@ -1,27 +1,27 @@
 ---
 import { ButtonLink } from "@/components/ui/button-link";
 import Layout from "../layouts/Layout.astro";
-import {House, MessageCircleHeart} from "lucide-astro";
-import {Image} from 'astro:assets'
+const supportUrl = `mailto:${import.meta.env.PUBLIC_SUPPORT_EMAIL}?subject=Sendfast%20page%20not%20found%20support%20needed!`;
 ---
 
 <Layout title="SendFast • Page Not Found">
-    <section
-           class="relative bg-base-100 text-base-content h-screen w-full flex flex-col justify-center gap-8 items-center p-10">
-        <div class="p-6 bg-white rounded-xl">
-            <Image loading="eager" height="56" width="56" class="w-56 h-56" src="/404.svg" alt="404 Not found"/>
-        </div>
-        <p class="text-lg md:text-xl font-semibold">No page found! 😿</p>
-        <div class="flex flex-wrap gap-4 justify-center">
-            <ButtonLink href="/" variant="outline">
-                <House/>
-                Home
-            </ButtonLink>
-            <ButtonLink href=`mailto:${import.meta.env.PUBLIC_SUPPORT_EMAIL}?subject=Sendfast page not found support needed!` variant="outline">
-                <MessageCircleHeart/>
-                Support
-            </ButtonLink>
-            {}
+    <section class="flex min-h-svh flex-col items-center justify-center bg-white px-6 py-12 text-center text-black">
+        <svg aria-hidden="true" class="mb-6" width="172" height="112" viewBox="0 0 172 112"
+             fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path stroke-dasharray="3 6" d="M7 83C35 109 64 77 43 70S26 111 79 82"/>
+            <path fill="white" d="M34 43 135 22 96 94 79 64 58 76 63 55Z"/>
+            <path d="M63 55 120 29 79 64M58 76 79 64"/>
+            <path stroke-width="3" d="m94 59 1 2m12-9 1 2"/>
+            <path d="M101 64q1-4 5-3"/>
+            <path d="M144 15c0-9 15-8 12 1-1 4-7 4-7 9"/>
+            <circle cx="149" cy="31" r="1.5" fill="currentColor" stroke="none"/>
+        </svg>
+        <p class="mb-4 font-mono text-neutral-500">404</p>
+        <h1 class="text-4xl">Page not found</h1>
+        <p class="mt-4 text-balance text-neutral-500">Check the address or go back to the home page.</p>
+        <div class="mt-8 flex flex-wrap justify-center gap-3">
+            <ButtonLink href="/" className="min-h-11 px-6">Home</ButtonLink>
+            <ButtonLink href={supportUrl} variant="outline" className="min-h-11 px-6">Support</ButtonLink>
         </div>
     </section>
 </Layout>
