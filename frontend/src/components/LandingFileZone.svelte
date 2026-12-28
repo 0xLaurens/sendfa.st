@@ -131,18 +131,23 @@
     add(event.dataTransfer?.files);
 }}/>
 
-<section class="mx-auto grid w-full max-w-5xl grid-cols-1 justify-items-center gap-5 px-5 pt-[clamp(0.5rem,calc(50svh-22rem),10rem)] pb-12 text-center sm:gap-8">
+<section class={["mx-auto grid w-full max-w-5xl grid-cols-1 justify-items-center gap-5 pt-[clamp(0.5rem,calc(50svh-22rem),10rem)] pb-12 text-center sm:gap-8",
+    (choosing || connected) && "max-sm:min-h-0 max-sm:grow max-sm:pt-2 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]",
+    choosing && "max-sm:grid-rows-[1fr_auto]"]}>
         {#if choosing}
-            <div role="group" aria-label="Transfer direction" class="flex rounded-full bg-neutral-100 p-1">
-                <Button aria-pressed={!receiving} variant="ghost" class="h-10 w-28 transition-none aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+            <div role="group" aria-label="Transfer direction" class="flex rounded-full bg-neutral-100 p-1 max-sm:order-last">
+                <Button aria-pressed={!receiving} variant="ghost" class="h-11 w-28 transition-none aria-pressed:bg-primary aria-pressed:text-primary-foreground sm:h-10"
                     onclick={() => {
                         if (requesting || !manager?.getWebSocket()) start(false);
                         else receiving = false;
                     }}>Send</Button>
-                <Button aria-pressed={receiving} variant="ghost" class="h-10 w-28 transition-none aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                <Button aria-pressed={receiving} variant="ghost" class="h-11 w-28 transition-none aria-pressed:bg-primary aria-pressed:text-primary-foreground sm:h-10"
                     onclick={() => receiving = true}>Receive</Button>
             </div>
         {/if}
+    <div class={["grid w-full grid-cols-1 justify-items-center gap-5 px-5 sm:gap-8",
+        choosing && "max-sm:overflow-y-auto max-sm:pb-2 max-sm:grid-rows-[minmax(2rem,1fr)_auto_1fr] max-sm:items-end",
+        connected && "max-sm:flex max-sm:flex-col max-sm:items-center max-sm:overflow-y-auto"]}>
         {#if !choosing && !connected}
             <div class="grid min-h-12"><TransferVisual state={visual}/></div>
         {/if}
@@ -160,15 +165,24 @@
         {:else if $roomAdmitted && !ready}
             <Button variant="outline" onclick={() => start(receiving)}>Cancel</Button>
         {:else if $roomAdmitted}
-            {#if incoming}
-                <FileReceiver paired/>
-            {:else if sendComplete}
-                <div role="status" class="w-full max-w-xl">
-                    <TransferComplete/>
+            {#if incoming || !selection.length}
+                <div class="grid w-full shrink-0 justify-items-center gap-5 max-sm:my-auto sm:contents">
+                    {#if incoming}
+                        <FileReceiver paired/>
+                    {:else if sendComplete}
+                        <div role="status" class="w-full max-w-xl">
+                            <TransferComplete/>
+                        </div>
+                    {:else if receiving}
+                        <TransferVisual state="waiting"/>
+                        <p role="status">Waiting for files…</p>
+                    {:else}
+                        <div class="grid justify-items-center gap-5 sm:hidden">
+                            <TransferVisual state="offered"/>
+                            <p role="status">Connected to {peer?.device_name ?? "the other device"}</p>
+                        </div>
+                    {/if}
                 </div>
-            {:else if receiving && !selection.length}
-                <TransferVisual state="waiting"/>
-                <p role="status">Waiting for files…</p>
             {/if}
             {@render files()}
         {:else if $pending}
@@ -227,10 +241,13 @@
             </div>
             {@render files()}
         {/if}
+    </div>
 </section>
 
 {#snippet files()}
-    <div class="grid w-full max-w-xl grid-cols-1 gap-4 text-left">
+    <div class={["grid w-full max-w-xl shrink-0 grid-cols-1 gap-4 text-left",
+        connected && selection.length > 0 && !incoming && "max-sm:my-auto",
+        connected && drafts.length > 0 && !incoming && "max-sm:grow max-sm:grid-rows-[1fr_auto_1fr]"]}>
         {#if outgoing}
             {#if $sending || tabProgress === "download-started"}
                 <TransferStatus message="{device} is downloading…"/>
@@ -241,7 +258,7 @@
             <input hidden type="file" multiple bind:this={picker} onchange={({currentTarget}) => {add(currentTarget.files); currentTarget.value = "";}}/>
         {/if}
         {#if selection.length}
-            <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 self-end">
                 <h2 class={["tracking-tight", connected && !incoming && !outgoing && "text-3xl sm:text-4xl", (!connected || incoming || outgoing) && "text-xl"]}>
                     {selection.length} file{#if selection.length !== 1}s{/if}
                     {#if !outgoing} selected{/if}
@@ -250,7 +267,7 @@
                     <Button variant="ghost" class="min-h-11 px-2" onclick={() => picker?.click()}><Plus/> Add files</Button>
                 {/if}
             </div>
-            <ul class="max-h-[36svh] divide-y overflow-y-auto border-y">
+            <ul class={["max-h-[36svh] divide-y overflow-y-auto border-y", choosing && "max-sm:max-h-none"]}>
                 {#each selection as file, i (i)}
                     <li class="flex items-center gap-3 py-2">
                         <FileIcon aria-hidden="true" class="size-5 shrink-0 text-neutral-600"/>
@@ -275,7 +292,7 @@
             </div>
         {/if}
         {#if drafts.length && $roomAdmitted}
-            <Button class="min-h-11 sm:justify-self-end" onclick={() => {
+            <Button class="min-h-11 self-end max-sm:h-12 sm:justify-self-end" onclick={() => {
                 downloadFinished.set(false);
                 if (!$transferReady && tab) {
                     tab.postMessage([...drafts]);
