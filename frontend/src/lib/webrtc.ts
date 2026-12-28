@@ -1,11 +1,9 @@
 import {atom} from "nanostores";
 import type {Connection} from "../types/connection.ts";
-import {identity, room, sendWebRtcMessage} from "./socket.ts";
-import {addIncomingFileOffer, buildFile, createFilesOffer, filesUploaded, sendFile} from "./file.ts";
+import {connectionError, identity, room, sendWebRtcMessage} from "./socket.ts";
+import {addIncomingFileOffer, buildFile, confirmReceipt, createFilesOffer, filesUploaded, interruptTransfers, sendFile} from "./file.ts";
 import {isRecord} from "../types/message.ts";
 import {FileOfferType, isFileOffer} from "../types/file.ts";
-import type {ToastData} from "../types/toast.ts";
-import {addToast} from "./toast.ts";
 
 export const connections = atom(new Map<string, Connection>());
 export const transferReady = atom(false);
@@ -42,6 +40,13 @@ function _setupDataChannelListeners(connection: Connection, incoming: boolean) {
         if (connections.get().get(connection.target) === connection) transferReady.set(false);
     };
 
+    function failTransfer() {
+        if (connections.get().get(connection.target) !== connection) return;
+        interruptTransfers();
+        connectionError.set("Transfer interrupted. Reconnect and try again.");
+        channel?.close();
+    }
+
     let remoteReady = false;
     channel.onmessage = (event) => {
         if (typeof event.data === "string") {
@@ -58,31 +63,24 @@ function _setupDataChannelListeners(connection: Connection, incoming: boolean) {
                 else connection.waitingForFiles = true;
                 return;
             }
+            if (data.type === FileOfferType.Received && typeof data.id === "string") {
+                confirmReceipt(data.id, connection.target);
+                return;
+            }
             if (!isFileOffer(data)) return;
             switch (data.type) {
                 case FileOfferType.Offer:
                     addIncomingFileOffer(data);
                     break;
-                case FileOfferType.AcceptOffer: {
-                    const toast: ToastData = {
-                        id: Date.now(),
-                        type: "success",
-                        title: "File Transfer",
-                        description: "A user has started downloading"
-                    }
-                    addToast(toast);
-                    void sendFile(data).catch(console.error);
-                    break;
-                }
+                case FileOfferType.AcceptOffer:
                 case FileOfferType.RequestNextFile:
-                    console.log("Requesting next file");
-                    void sendFile(data).catch(console.error);
+                    void sendFile(data).catch(failTransfer);
                     break;
             }
         }
 
         if (event.data instanceof ArrayBuffer) {
-            void buildFile(event.data).catch(console.error);
+            void buildFile(event.data).catch(failTransfer);
         }
     }
     // Let the incoming side speak first, once its message listener is installed.

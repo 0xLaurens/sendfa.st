@@ -58,15 +58,20 @@ it("transfers files between approved tabs without WebRTC and isolates other room
   const room = crypto.randomUUID();
   const unrelated = vi.fn();
   const received = Promise.withResolvers<File[]>();
+  const started = Promise.withResolvers<boolean>();
   const ready = Promise.withResolvers<BroadcastChannel>();
   const closeOther = connectTabs(crypto.randomUUID(), unrelated, unrelated);
-  const closeSender = connectTabs(room, ready.resolve, vi.fn());
-  const closeReceiver = connectTabs(room, vi.fn(), received.resolve);
+  const closeSender = connectTabs(room, ready.resolve, vi.fn(), () => { started.resolve(true); });
+  const closeReceiver = connectTabs(room, vi.fn(), (files, channel) => {
+    received.resolve(files);
+    channel.postMessage("download-started");
+  });
   try {
     (await ready.promise).postMessage([new File(["hello"], "hello.txt")]);
     const [file] = await received.promise;
     expect(file?.name).toBe("hello.txt");
     expect(await file?.text()).toBe("hello");
+    await started.promise;
     expect(unrelated).not.toHaveBeenCalled();
   } finally {
     closeSender();
@@ -290,6 +295,54 @@ describe("WebsocketManager public connection boundary", () => {
     expect(socketApi.roomId.get()).toBeUndefined();
   });
 
+  it("confirms receipt automatically after every byte arrives and the final stream closes", async () => {
+    const close = Promise.withResolvers<undefined>();
+    const writer = {write: vi.fn().mockResolvedValue(undefined), close: () => close.promise};
+    vi.doMock("streamsaver", () => ({default: {createWriteStream: () => ({getWriter: () => writer})}}));
+    const {atom} = await import("nanostores");
+    const channel = {readyState: "open", send: vi.fn<(message: string | ArrayBuffer) => void>()};
+    const connection = {dataChannel: channel, waitingForFiles: false};
+    vi.doMock("../src/lib/webrtc.ts", () => ({connections: atom(new Map([["peer", connection]]))}));
+    try {
+      const files = await vi.importActual<typeof import("../src/lib/file.ts")>("../src/lib/file.ts");
+      socketApi.identity.set({id: "peer"});
+      const selection = [new File(["ok"], "hello.txt")];
+      files.filesUploaded.set(selection);
+      files.createFilesOffer(selection, "peer");
+      const message = channel.send.mock.calls[0]?.[0];
+      if (typeof message !== "string") throw new Error("Missing offer message");
+      const offer: unknown = JSON.parse(message);
+      if (!isFileOffer(offer)) throw new Error("Missing offer");
+      files.addIncomingFileOffer(offer);
+      files.acceptIncomingFileOffer();
+      files.acceptIncomingFileOffer();
+      expect(channel.send).toHaveBeenCalledTimes(2);
+      expect(files.downloading.get()).toBe(true);
+      await files.sendFile(offer);
+      expect(files.sending.get()).toBe(true);
+      files.confirmReceipt("stale", "peer");
+      expect(files.filesUploaded.get()).toBe(selection);
+      await files.buildFile(new ArrayBuffer(1));
+      expect(files.downloadFinished.get()).toBe(false);
+      expect(channel.send).toHaveBeenCalledTimes(3);
+      const writing = files.buildFile(new ArrayBuffer(1));
+      await Promise.resolve();
+      expect(files.downloadFinished.get()).toBe(false);
+      expect(channel.send).toHaveBeenCalledTimes(3);
+      close.resolve(undefined);
+      await writing;
+      expect(files.downloadFinished.get()).toBe(true);
+      expect(channel.send).toHaveBeenLastCalledWith(JSON.stringify({type: FileOfferType.Received, id: offer.id}));
+      files.confirmReceipt(offer.id, "peer");
+      expect(files.sent.get()).toBe(true);
+      expect(files.filesUploaded.get()).toBeNull();
+      expect(connection.waitingForFiles).toBe(true);
+      expect(files.downloading.get()).toBe(false);
+    } finally {
+      vi.doUnmock("../src/lib/webrtc.ts");
+    }
+  });
+
   it("discards a received offer after signaling loss so it cannot resume", async () => {
     vi.doUnmock("../src/lib/file.ts");
     const writer = { write: vi.fn().mockResolvedValue(undefined), abort: vi.fn().mockResolvedValue(undefined) };
@@ -304,6 +357,7 @@ describe("WebsocketManager public connection boundary", () => {
     await socket.onmessage?.({ data: JSON.stringify({ type: "ROOM_JOINED", room: { id: createdId }, users: [] }) });
     files.addIncomingFileOffer({ id: "offer", from: "peer", to: "receiver", type: FileOfferType.Offer, files: [{ name: "file", size: 10, mime: "text/plain" }], currentFile: 0 });
     expect(files.currentFileOffer.get()).not.toBeNull();
+    files.downloading.set(true);
     await files.buildFile(new ArrayBuffer(2));
     socket.onclose?.();
     expect(files.currentFileOffer.get()).toBeNull();

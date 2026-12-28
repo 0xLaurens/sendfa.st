@@ -6,10 +6,12 @@
         ChevronDownIcon, ChevronUpIcon, DownloadIcon,
         FileAudioIcon,
         FileIcon,
-        FileVideoIcon, HeartIcon,
+        FileVideoIcon,
         ImageIcon,
     } from "lucide-svelte";
     import TransferVisual from "./TransferVisual.svelte";
+    import DonationPrompt from "./DonationPrompt.svelte";
+    import TransferStatus from "./TransferStatus.svelte";
     import {onDestroy, onMount} from "svelte";
     import WebsocketManager, {
         checkedRoomCode,
@@ -19,7 +21,7 @@
         isConnected, room,
         roomAdmitted, roomExists, roomId,
     } from "../lib/socket.ts";
-    import {acceptIncomingFileOffer, currentFileOffer, downloadFinished} from "../lib/file.ts";
+    import {acceptIncomingFileOffer, currentFileOffer, downloading, downloadFinished} from "../lib/file.ts";
 
     let manager: WebsocketManager;
     let showAllFiles = $state(false);
@@ -72,7 +74,9 @@
 <div class="w-full min-w-0 max-w-xl text-left">
     {#if $connectionNotice}<p role="status" class="pb-3">{$connectionNotice}</p>{/if}
     <div aria-live="polite">
-        {#if ready}
+        {#if ready && $downloading}
+            <div class="mb-5"><TransferStatus message="Downloading…"/></div>
+        {:else if ready}
             <div class="mb-5"><TransferVisual state="ready"/></div>
             <header class="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -89,9 +93,8 @@
             <div class="flex flex-col items-center gap-3 text-center">
                 {#if $downloadFinished}
                     <TransferVisual state="finished"/>
-                    <svelte:element this={heading} class="text-3xl tracking-tight">Download finished!</svelte:element>
-                    <p class="text-muted-foreground">Donations help keep Sendfa.st running.</p>
-                    <a href="/donate" class={buttonVariants({className: "min-h-11"})}><HeartIcon/> Donate</a>
+                    <svelte:element this={heading} class="text-3xl tracking-tight">Transfer complete</svelte:element>
+                    <DonationPrompt/>
                 {:else if $downloadCancelled || $connectionError || ($isConnected && $checkedRoomCode && (!$roomExists || $room?.user_count === 1))}
                     {#if $downloadCancelled}
                         <TransferVisual state="cancelled"/>
