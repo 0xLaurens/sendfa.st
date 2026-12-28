@@ -4,6 +4,12 @@ import Navbar from "../components/Navbar.astro";
 import Footer from "../components/Footer.astro";
 import Layout from "../layouts/Layout.astro";
 import {guides} from "../guides.mjs";
+import {Download, Files, HardDrive, Link2, Monitor, ScanQrCode, Smartphone, Video} from "lucide-astro";
+
+const icons = {
+    phone: Smartphone, computer: Monitor, link: Link2, scan: ScanQrCode,
+    archive: HardDrive, video: Video, files: Files, download: Download,
+};
 
 export const prerender = false;
 const guide = guides.find(({slug}) => slug === Astro.params.guide);
@@ -20,8 +26,22 @@ if (!Astro.url.pathname.endsWith("/")) return Astro.redirect(`/${guide.slug}/${A
         </header>
         <section>
             <h2>How to transfer your files</h2>
-            <ol class="mt-6 list-decimal space-y-4 pl-6 marker:font-semibold">
-                {guide.steps.map(step => <li class="pl-2">{step}</li>)}
+            <ol class="mt-8 space-y-8" role="list">
+                {guide.steps.map(({icon, title, text}, index) => {
+                    const Icon = icons[icon];
+                    return (
+                        <li class="flex items-start gap-4 sm:gap-6">
+                            <span class="relative grid size-12 shrink-0 place-items-center rounded-full bg-secondary ring-1 ring-border sm:size-14">
+                                <Icon size={26} stroke-width={1.75} aria-hidden="true"/>
+                                <span class="absolute -left-1 -top-1 grid size-5 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{index + 1}</span>
+                            </span>
+                            <div>
+                                <h3 class="text-xl">{title}</h3>
+                                <p class="mt-1">{text}</p>
+                            </div>
+                        </li>
+                    );
+                })}
             </ol>
         </section>
         <section>
