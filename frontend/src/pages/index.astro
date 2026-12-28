@@ -19,7 +19,10 @@ const tweet = encodeURIComponent("Send files directly between devices with https
             </svg>
             <h1>Send large files between devices.</h1>
             <p>Send photos, videos and documents in their original quality. All you need is a browser on each device.</p>
-            <ButtonLink href="/send" className="mt-8 min-h-11 px-6 py-2 text-lg">Send files</ButtonLink>
+            <div class="mt-8 flex flex-wrap justify-center gap-3">
+                <ButtonLink href="/send#receive" variant="outline" className="min-h-11 px-6 py-2 text-lg">Receive</ButtonLink>
+                <ButtonLink href="/send" className="min-h-11 px-6 py-2 text-lg">Send files</ButtonLink>
+            </div>
         </section>
         <section id="how-it-works">
             <h2>How it works</h2>

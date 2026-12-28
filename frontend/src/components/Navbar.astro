@@ -6,7 +6,7 @@ import {Heart, Star} from 'lucide-astro'
 <header class="z-10 relative bg-transparent">
     <nav class="container max-w-5xl flex items-center justify-between px-3 sm:px-8 min-h-14 text-sm font-medium mx-auto" aria-label="Global">
         <div class="flex lg:flex-1 space-x-1">
-            <a class="flex gap-2 justify-center md:justify-start items-center" aria-current="page" href="/#">
+            <a class="flex gap-2 justify-center md:justify-start items-center" aria-current={Astro.url.pathname === "/" && "page"} href="/#">
                 <img src="/favicon.svg" alt="" class="size-8 [color-scheme:light]"/>
                 <span class="font-heading font-semibold text-lg">Sendfa.st</span>
             </a>

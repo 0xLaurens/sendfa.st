@@ -1,9 +1,15 @@
 ---
 import LandingFileZone from "../components/LandingFileZone.svelte";
+import Navbar from "../components/Navbar.astro";
 import Layout from "../layouts/Layout.astro";
 
 export const prerender = false;
 ---
-    <Layout title="Send files • sendfa.st">
+<Layout title="Send files • sendfa.st">
+    <div class="flex min-h-svh flex-col">
+        <div class="mx-auto w-[calc(100%-48px)] max-w-[54rem] [&_nav]:px-0">
+            <Navbar/>
+        </div>
         <LandingFileZone client:only="svelte"/>
-    </Layout>
+    </div>
+</Layout>

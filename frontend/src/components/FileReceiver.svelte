@@ -8,8 +8,8 @@
         FileIcon,
         FileVideoIcon, HeartIcon,
         ImageIcon,
-        Loader2Icon,
     } from "lucide-svelte";
+    import TransferVisual from "./TransferVisual.svelte";
     import {onDestroy, onMount} from "svelte";
     import WebsocketManager, {
         checkedRoomCode,
@@ -73,6 +73,7 @@
     {#if $connectionNotice}<p role="status" class="pb-3">{$connectionNotice}</p>{/if}
     <div aria-live="polite">
         {#if ready}
+            <div class="mb-5"><TransferVisual state="ready"/></div>
             <header class="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <svelte:element this={heading} class="text-3xl tracking-tight sm:text-4xl">{files.length} file{#if files.length !== 1}s{/if} ready</svelte:element>
@@ -87,10 +88,16 @@
         {:else}
             <div class="flex flex-col items-center gap-3 text-center">
                 {#if $downloadFinished}
+                    <TransferVisual state="finished"/>
                     <svelte:element this={heading} class="text-3xl tracking-tight">Download finished!</svelte:element>
                     <p class="text-muted-foreground">Donations help keep Sendfa.st running.</p>
                     <a href="/donate" class={buttonVariants({className: "min-h-11"})}><HeartIcon/> Donate</a>
                 {:else if $downloadCancelled || $connectionError || ($isConnected && $checkedRoomCode && (!$roomExists || $room?.user_count === 1))}
+                    {#if $downloadCancelled}
+                        <TransferVisual state="cancelled"/>
+                    {:else}
+                        <TransferVisual state="error"/>
+                    {/if}
                     <svelte:element this={heading} class="text-3xl tracking-tight [overflow-wrap:anywhere]">
                         {#if $downloadCancelled}The sender cancelled the download
                         {:else if $connectionError}{$connectionError}
@@ -98,7 +105,11 @@
                     </svelte:element>
                     <a href="/" class={buttonVariants({variant: "outline", className: "min-h-11"})}>Return to homepage</a>
                 {:else}
-                    <Loader2Icon class="motion-safe:animate-spin" aria-hidden="true"/>
+                    {#if !$isConnected || !$checkedRoomCode}
+                        <TransferVisual state="connecting"/>
+                    {:else}
+                        <TransferVisual state="waiting"/>
+                    {/if}
                     <svelte:element this={heading} class="text-3xl tracking-tight">
                         {#if !$isConnected || !$checkedRoomCode}Setting up the connection
                         {:else}Waiting for files…{/if}

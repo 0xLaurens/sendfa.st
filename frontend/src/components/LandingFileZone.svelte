@@ -2,7 +2,8 @@
     import {onMount, tick} from "svelte";
     import {qr} from "@svelte-put/qr/svg";
     import {PinInput, REGEXP_ONLY_DIGITS} from "bits-ui";
-    import {Laptop, Plus, Smartphone, Upload, X} from "lucide-svelte";
+    import {CircleCheck, FileIcon, Plus, Upload, X} from "lucide-svelte";
+    import TransferVisual from "./TransferVisual.svelte";
     import Button from "./ui/Button.svelte";
     import ShareButton from "./ShareButton.svelte";
     import FileReceiver from "./FileReceiver.svelte";
@@ -13,7 +14,6 @@
     import {selectFiles, transferReady} from "../lib/webrtc";
 
     const endpoint = `${import.meta.env.PUBLIC_WS_PROTOCOL}://${import.meta.env.PUBLIC_WS_HOST}/api/pair`;
-    const mobile = /android|iphone|ipad/i.test(navigator.userAgent);
     let manager: WebsocketManager | undefined;
     let input = $state("");
     let receiving = $state(false);
@@ -49,6 +49,13 @@
         };
     });
     const choosing = $derived(!$roomAdmitted && !$pending && !expired && !$connectionError);
+    const visual = $derived.by(() => {
+        if ($connectionError) return "error";
+        if ($roomAdmitted) return "connecting";
+        if (expired) return "expired";
+        if ($pending) return "verify";
+        return "connecting";
+    });
 
     function start(receive: boolean, joinCode = "") {
         manager?.close();
@@ -78,7 +85,7 @@
         if (/^\d{6}$/.test(shared)) {
             history.replaceState(null, "", location.pathname);
             start(true, shared);
-        } else start(false);
+        } else start(shared === "receive");
         const timer = setInterval(() => now = Date.now(), 250);
         return () => {
             clearInterval(timer);
@@ -106,11 +113,7 @@
     add(event.dataTransfer?.files);
 }}/>
 
-<div class="mx-auto flex min-h-svh max-w-5xl flex-col px-5 pb-28">
-    <header class="flex items-center justify-between py-3 sm:py-6">
-        <a href="/" class="flex items-center gap-2 font-heading text-lg font-semibold"><img src="/favicon.svg" alt="" class="size-8"/>Sendfa.st</a>
-        <span class="flex items-center gap-2 text-sm">{#if mobile}<Smartphone size={18}/>{:else}<Laptop size={18}/>{/if}This device</span>
-    </header>
+<div class="mx-auto flex w-full max-w-5xl flex-1 flex-col px-5 pb-28">
     <section class="my-auto grid grid-cols-1 justify-items-center gap-5 py-2 text-center sm:gap-8 sm:py-6">
         {#if choosing}
             <div role="group" aria-label="Transfer direction" class="flex rounded-full bg-neutral-100 p-1">
@@ -123,7 +126,9 @@
                     onclick={() => receiving = true}>Receive</Button>
             </div>
         {/if}
-        <div class={["flex items-center gap-2", connected && "w-full max-w-xl justify-between text-left"]}>
+        {#if !choosing && !connected}<TransferVisual state={visual}/>{/if}
+        <div class={["flex items-center gap-2", connected && "w-full max-w-xl text-left"]}>
+        {#if connected}<CircleCheck aria-hidden="true" class="size-5 shrink-0 text-green-700"/>{/if}
         <h1 tabindex="-1" bind:this={heading} class={["outline-none", connected && "font-sans text-sm text-neutral-600 wrap-anywhere", !connected && "text-2xl tracking-tight sm:text-5xl"]}>
             {#if $connectionError}{$connectionError}
             {:else if $roomAdmitted && !ready}Opening file transfer…
@@ -134,7 +139,7 @@
             {:else}Share this code{/if}
         </h1>
         {#if connected}
-            <Button variant="link" class="px-1 text-neutral-600" onclick={() => {drafts = []; start(receiving);}}>Disconnect</Button>
+            <Button variant="link" class="ml-auto px-1 text-neutral-600" onclick={() => {drafts = []; start(receiving);}}>Disconnect</Button>
         {/if}
         </div>
         {#if $connectionError || expired}
@@ -145,6 +150,7 @@
             {#if incoming}
                 <FileReceiver paired/>
             {:else if receiving && !selection.length}
+                <TransferVisual state="waiting"/>
                 <p role="status">Waiting for files…</p>
             {/if}
             {@render files()}
@@ -181,13 +187,19 @@
                         </div>
                     {/snippet}
                 </PinInput.Root>
-                <Button class="h-12" type="submit" disabled={requesting || input.length !== 6}>Connect</Button>
+                <Button class="h-12" type="submit" disabled={requesting || input.length !== 6}>
+                    {#if requesting}Connecting…{:else}Connect{/if}
+                </Button>
             </form>
         {:else}
             {#if code}
                 <div class="grid justify-items-center gap-3">
                     <p class="font-heading text-[clamp(3rem,12vw,4.25rem)] leading-none font-semibold tabular-nums">{code.slice(0,3)} {code.slice(3)}</p>
                     <div class="flex items-center gap-2 text-sm text-neutral-600">
+                        <svg aria-hidden="true" viewBox="0 0 20 20" class="size-5 -rotate-90" fill="none" stroke-width="2.5">
+                            <circle cx="10" cy="10" r="8" stroke="#e5e5e5"/>
+                            <circle cx="10" cy="10" r="8" stroke="currentColor" pathLength="300" stroke-dasharray="{seconds} 300"/>
+                        </svg>
                         <span class="tabular-nums">Expires in {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2,"0")}</span>
                         <ShareButton {link}/>
                     </div>
@@ -217,6 +229,7 @@
             <ul class="max-h-[36svh] divide-y overflow-y-auto border-y">
                 {#each selection as file, i (i)}
                     <li class="flex items-center gap-3 py-2">
+                        <FileIcon aria-hidden="true" class="size-5 shrink-0 text-neutral-600"/>
                         <span class="min-w-0 flex-1 wrap-anywhere font-medium">{file.name}</span>
                         <span class="text-sm whitespace-nowrap text-muted-foreground tabular-nums">{formatFileSize(file.size)}</span>
                         {#if !$filesUploaded}
@@ -237,7 +250,9 @@
                 <p class="text-sm text-neutral-600 max-sm:hidden">Or drop files anywhere on this page.</p>
             </div>
         {/if}
-        {#if $filesUploaded}<p role="status">Keep this tab open while the other device downloads.</p>
+        {#if $filesUploaded}
+            <TransferVisual state="offered"/>
+            <p role="status" class="text-center">Keep this tab open while the other device downloads.</p>
         {:else if drafts.length && $roomAdmitted}
             <Button variant={sendVariant} class="min-h-11 sm:justify-self-end" onclick={() => {
                 if (!$transferReady && tab) tab.postMessage([...drafts]);
