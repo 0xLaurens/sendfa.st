@@ -55,6 +55,27 @@ beforeEach(async () => {
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 it("transfers files between approved tabs without WebRTC and isolates other rooms", async () => {
+  const file = new File(["hello"], "hello.txt");
+  // Node 22 clones File as Blob. Preserve the filename across the real channel as browsers do.
+  if (!(structuredClone(file) instanceof File)) {
+    vi.stubGlobal("BroadcastChannel", class extends BroadcastChannel {
+      constructor(name: string) {
+        super(name);
+        this.addEventListener("message", ({data}) => {
+          if (!Array.isArray(data)) return;
+          data.forEach(({blob, name}, index) => {
+            if (blob instanceof Blob && typeof name === "string") data[index] = new File([blob], name);
+          });
+        });
+      }
+      override postMessage(message: unknown) {
+        if (Array.isArray(message) && message.every(item => item instanceof File)) {
+          message = message.map(blob => ({blob, name: blob.name}));
+        }
+        super.postMessage(message);
+      }
+    });
+  }
   const room = crypto.randomUUID();
   const unrelated = vi.fn();
   const received = Promise.withResolvers<File[]>();
@@ -67,10 +88,10 @@ it("transfers files between approved tabs without WebRTC and isolates other room
     channel.postMessage("download-started");
   });
   try {
-    (await ready.promise).postMessage([new File(["hello"], "hello.txt")]);
-    const [file] = await received.promise;
-    expect(file?.name).toBe("hello.txt");
-    expect(await file?.text()).toBe("hello");
+    (await ready.promise).postMessage([file]);
+    const [copy] = await received.promise;
+    expect(copy?.name).toBe("hello.txt");
+    expect(await copy?.text()).toBe("hello");
     await started.promise;
     expect(unrelated).not.toHaveBeenCalled();
   } finally {
