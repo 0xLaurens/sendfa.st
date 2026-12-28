@@ -2,7 +2,7 @@
     import {onMount, tick} from "svelte";
     import {qr} from "@svelte-put/qr/svg";
     import {PinInput, REGEXP_ONLY_DIGITS} from "bits-ui";
-    import {Laptop, Smartphone, Upload, X} from "lucide-svelte";
+    import {Laptop, Plus, Smartphone, Upload, X} from "lucide-svelte";
     import Button from "./ui/Button.svelte";
     import ShareButton from "./ShareButton.svelte";
     import FileReceiver from "./FileReceiver.svelte";
@@ -30,6 +30,13 @@
     const peer = $derived($users[0]);
     let tab = $state<BroadcastChannel>();
     const ready = $derived($transferReady || !!tab);
+    const connected = $derived($roomAdmitted && ready && !$connectionError);
+    const incoming = $derived(connected && (!!$currentFileOffer || $downloadFinished));
+    const selection = $derived($filesUploaded ?? drafts);
+    const sendVariant = $derived.by(() => {
+        if (incoming) return "outline";
+        return "default";
+    });
 
     $effect(() => {
         const from = peer?.id;
@@ -116,7 +123,8 @@
                     onclick={() => receiving = true}>Receive</Button>
             </div>
         {/if}
-        <h1 tabindex="-1" bind:this={heading} class="text-2xl tracking-tight outline-none sm:text-5xl">
+        <div class={["flex items-center gap-2", connected && "w-full max-w-xl justify-between text-left"]}>
+        <h1 tabindex="-1" bind:this={heading} class={["outline-none", connected && "font-sans text-sm text-neutral-600 wrap-anywhere", !connected && "text-2xl tracking-tight sm:text-5xl"]}>
             {#if $connectionError}{$connectionError}
             {:else if $roomAdmitted && !ready}Opening file transfer…
             {:else if $roomAdmitted}Connected to {peer?.device_name ?? "device"}
@@ -125,18 +133,21 @@
             {:else if receiving}Enter their code
             {:else}Share this code{/if}
         </h1>
+        {#if connected}
+            <Button variant="link" class="px-1 text-neutral-600" onclick={() => {drafts = []; start(receiving);}}>Disconnect</Button>
+        {/if}
+        </div>
         {#if $connectionError || expired}
             <Button onclick={() => start(receiving)}>{#if receiving}Try again{:else}Get new code{/if}</Button>
         {:else if $roomAdmitted && !ready}
             <Button variant="outline" onclick={() => start(receiving)}>Cancel</Button>
         {:else if $roomAdmitted}
-            {@render files()}
-            {#if $currentFileOffer || $downloadFinished}
+            {#if incoming}
                 <FileReceiver paired/>
-            {:else if receiving}
+            {:else if receiving && !selection.length}
                 <p role="status">Waiting for files…</p>
             {/if}
-            <Button variant="outline" onclick={() => {drafts = []; start(receiving);}}>Disconnect</Button>
+            {@render files()}
         {:else if $pending}
             <p class="font-heading text-6xl tracking-widest">{$pending.match}</p>
             {#if requesting}
@@ -189,27 +200,50 @@
 </div>
 
 {#snippet files()}
-    <div class="grid w-full max-w-sm grid-cols-1 gap-4">
+    <div class="grid w-full max-w-xl grid-cols-1 gap-4 text-left">
         {#if !$filesUploaded}
             <input hidden type="file" multiple bind:this={picker} onchange={({currentTarget}) => {add(currentTarget.files); currentTarget.value = "";}}/>
-            <div class="grid justify-items-center gap-3">
+        {/if}
+        {#if selection.length}
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class={["tracking-tight", connected && !incoming && "text-3xl sm:text-4xl", (!connected || incoming) && "text-xl"]}>
+                    {selection.length} file{#if selection.length !== 1}s{/if}
+                    {#if $filesUploaded} offered{:else} selected{/if}
+                </h2>
+                {#if !$filesUploaded}
+                    <Button variant="ghost" class="min-h-11 px-2" onclick={() => picker?.click()}><Plus/> Add files</Button>
+                {/if}
+            </div>
+            <ul class="max-h-[36svh] divide-y overflow-y-auto border-y">
+                {#each selection as file, i (i)}
+                    <li class="flex items-center gap-3 py-2">
+                        <span class="min-w-0 flex-1 wrap-anywhere font-medium">{file.name}</span>
+                        <span class="text-sm whitespace-nowrap text-muted-foreground tabular-nums">{formatFileSize(file.size)}</span>
+                        {#if !$filesUploaded}
+                            <Button variant="ghost" class="size-10 p-0" aria-label="Remove {file.name}" onclick={async () => {
+                                drafts.splice(i,1);
+                                await tick();
+                                if (document.activeElement === document.body) heading.focus();
+                            }}><X/></Button>
+                        {/if}
+                    </li>
+                {/each}
+            </ul>
+        {:else if incoming || (connected && receiving)}
+            <Button variant="outline" class="min-h-11 justify-self-center" onclick={() => picker?.click()}><Upload/> Choose files to send</Button>
+        {:else}
+            <div class="grid justify-items-center gap-3 text-center">
                 <Button class="h-12" onclick={() => picker?.click()}><Upload/> Choose files</Button>
                 <p class="text-sm text-neutral-600 max-sm:hidden">Or drop files anywhere on this page.</p>
             </div>
         {/if}
-        {#each $filesUploaded ?? drafts as file, i (i)}
-            <div class="flex items-center justify-between gap-2 text-left">
-                <span class="wrap-anywhere">{file.name} <small>{formatFileSize(file.size)}</small></span>
-                {#if !$filesUploaded}<Button variant="outline" aria-label="Remove {file.name}" onclick={() => drafts.splice(i,1)}><X/></Button>{/if}
-            </div>
-        {/each}
         {#if $filesUploaded}<p role="status">Keep this tab open while the other device downloads.</p>
         {:else if drafts.length && $roomAdmitted}
-            <Button class="h-12" onclick={() => {
+            <Button variant={sendVariant} class="min-h-11 sm:justify-self-end" onclick={() => {
                 if (!$transferReady && tab) tab.postMessage([...drafts]);
                 else selectFiles([...drafts]);
                 drafts = [];
-            }}>Send to {peer?.device_name ?? "device"}</Button>
-        {:else if drafts.length}<p role="status">Connect to send your selection.</p>{/if}
+            }}><Upload/> Send files</Button>
+        {:else if drafts.length}<p role="status" class="text-center text-sm text-neutral-600">Connect to send your selection.</p>{/if}
     </div>
 {/snippet}
