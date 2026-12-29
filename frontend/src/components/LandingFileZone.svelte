@@ -25,9 +25,12 @@
     let heading: HTMLHeadingElement;
     let drafts = $state<File[]>([]);
     const code = $derived($invitation?.code ?? "");
-    const link = $derived(`${location.origin}/send#${code}`);
+    const link = $derived(code && `${location.origin}/send#${code}`);
     const expires = $derived($pending?.expires ?? $invitation?.expires);
-    const seconds = $derived(Math.min(300, Math.max(0, Math.ceil(((expires ?? now) - now)/1000))));
+    const seconds = $derived.by(() => {
+        if (expires == null) return 300;
+        return Math.min(300, Math.max(0, Math.ceil((expires - now) / 1000)));
+    });
     const expired = $derived(!$roomAdmitted && !!expires && !seconds && (!receiving || !!$pending));
     const peer = $derived($users[0]);
     let tab = $state<BroadcastChannel>();
@@ -226,17 +229,26 @@
             <div class="grid grid-rows-[minmax(1em,auto)_auto_9rem] justify-items-center gap-3 text-[clamp(3rem,12vw,4.25rem)] sm:grid-rows-[minmax(1em,auto)_auto_10rem]">
                 {#if code}
                     <p class="font-heading leading-none font-semibold tabular-nums">{code.slice(0,3)} {code.slice(3)}</p>
-                    <div class="flex min-h-9 items-center gap-2 text-sm text-neutral-600">
-                        <svg aria-hidden="true" viewBox="0 0 20 20" class="size-5 -rotate-90" fill="none" stroke-width="2.5">
-                            <circle cx="10" cy="10" r="8" stroke="#e5e5e5"/>
-                            <circle cx="10" cy="10" r="8" stroke="currentColor" pathLength="300" stroke-dasharray="{seconds} 300"/>
-                        </svg>
-                        <span class="tabular-nums">Expires in {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2,"0")}</span>
-                        <ShareButton {link}/>
+                {:else}
+                    <div role="status" class="flex items-center gap-[0.25em] motion-safe:animate-pulse">
+                        <span class="sr-only">Getting a code…</span>
+                        {#each [1, 2] as group (group)}
+                            <span class="h-[0.75em] w-[1.65em] rounded-md bg-neutral-200"></span>
+                        {/each}
                     </div>
+                {/if}
+                <div class="flex min-h-9 items-center gap-2 text-sm text-neutral-600">
+                    <svg aria-hidden="true" viewBox="0 0 20 20" class="size-5 -rotate-90" fill="none" stroke-width="2.5">
+                        <circle cx="10" cy="10" r="8" stroke="#e5e5e5"/>
+                        <circle cx="10" cy="10" r="8" stroke="currentColor" pathLength="300" stroke-dasharray="{seconds} 300"/>
+                    </svg>
+                    <span class="tabular-nums">Expires in {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2,"0")}</span>
+                    <ShareButton {link}/>
+                </div>
+                {#if code}
                     <svg role="img" aria-label="Scan to request a connection" class="h-full aspect-square" use:qr={{data:link}}/>
                 {:else}
-                    <p role="status" class="row-start-2 min-h-9 content-center text-base">Getting a code…</p>
+                    <div aria-hidden="true" class="h-full aspect-square rounded-md bg-neutral-200 motion-safe:animate-pulse"></div>
                 {/if}
             </div>
             {@render files()}
