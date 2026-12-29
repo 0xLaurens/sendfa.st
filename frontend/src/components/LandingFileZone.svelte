@@ -136,7 +136,7 @@
 
 <section class={["mx-auto grid w-full max-w-5xl grid-cols-1 justify-items-center gap-5 pt-[clamp(0.5rem,calc(50svh-22rem),10rem)] pb-12 text-center sm:gap-8",
     (choosing || connected) && "max-sm:min-h-0 max-sm:grow max-sm:pt-2 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]",
-    choosing && "max-sm:grid-rows-[1fr_auto]"]}>
+    choosing && "chooser max-sm:grid-rows-[1fr_auto]"]}>
         {#if choosing}
             <div role="group" aria-label="Transfer direction" class="flex rounded-full bg-neutral-100 p-1 max-sm:order-last">
                 <Button aria-pressed={!receiving} variant="ghost" class="h-11 w-28 transition-none aria-pressed:bg-primary aria-pressed:text-primary-foreground sm:h-10"
@@ -150,6 +150,7 @@
         {/if}
     <div class={["grid w-full grid-cols-1 justify-items-center gap-5 px-5 sm:gap-8",
         choosing && "max-sm:overflow-y-auto max-sm:pb-2 max-sm:grid-rows-[minmax(2rem,1fr)_auto_1fr] max-sm:items-end",
+        choosing && !receiving && drafts.length > 0 && "has-files",
         connected && "max-sm:flex max-sm:flex-col max-sm:items-center max-sm:overflow-y-auto"]}>
         {#if !choosing && !connected}
             <div class="grid min-h-12"><TransferVisual state={visual}/></div>
@@ -226,7 +227,7 @@
                 </Button>
             </form>
         {:else}
-            <div class="grid grid-rows-[minmax(1em,auto)_auto_9rem] justify-items-center gap-3 text-[clamp(3rem,12vw,4.25rem)] sm:grid-rows-[minmax(1em,auto)_auto_10rem]">
+            <div class="share-code grid grid-rows-[minmax(1em,auto)_auto_min(9rem,20dvh)] justify-items-center gap-3 text-[clamp(3rem,12vw,4.25rem)] sm:grid-rows-[minmax(1em,auto)_auto_10rem]">
                 {#if code}
                     <p class="font-heading leading-none font-semibold tabular-nums">{code.slice(0,3)} {code.slice(3)}</p>
                 {:else}
@@ -258,6 +259,8 @@
 
 {#snippet files()}
     <div class={["grid w-full max-w-xl shrink-0 grid-cols-1 gap-4 text-left",
+        choosing && "file-selection",
+        choosing && selection.length > 0 && "has-files",
         connected && selection.length > 0 && !incoming && "max-sm:my-auto",
         connected && drafts.length > 0 && !incoming && "max-sm:grow max-sm:grid-rows-[1fr_auto_1fr]"]}>
         {#if outgoing}
@@ -316,3 +319,61 @@
         {:else if drafts.length}<p role="status" class="text-center text-sm text-neutral-600">Connect to send your selection.</p>{/if}
     </div>
 {/snippet}
+
+<style>
+    @media (width < 40rem), (orientation: landscape) and (height <= 32rem) {
+        .chooser > .has-files {
+            grid-template-rows: auto auto minmax(9rem, 1fr);
+            gap: 0.5rem;
+            padding-bottom: 0;
+        }
+        .file-selection.has-files {
+            grid-template-rows: auto minmax(0, 1fr) auto;
+            height: 100%;
+            min-height: 0;
+            gap: 0.25rem;
+        }
+    }
+
+    @media (orientation: landscape) and (height <= 32rem) {
+        .chooser {
+            flex: 1;
+            min-height: 0;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-rows: auto 1fr auto;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            overflow-y: auto;
+        }
+        .chooser > div:last-child {
+            display: contents;
+        }
+        .chooser > [role="group"] {
+            grid-area: 3 / 2;
+        }
+        .chooser h1 {
+            grid-area: 1 / 1;
+            font-size: 1.5rem;
+            line-height: 2rem;
+        }
+        .chooser form {
+            grid-area: 1 / 2 / 3;
+            align-self: center;
+        }
+        .chooser:has(form) h1 {
+            grid-row: 1 / 4;
+            align-self: center;
+        }
+        .share-code {
+            grid-area: 2 / 1 / 4;
+            align-self: center;
+            grid-template-rows: 1em auto clamp(5rem, 32dvh, 9rem);
+            font-size: 2.5rem;
+            gap: 0.25rem;
+        }
+        .file-selection {
+            grid-area: 1 / 2 / 3;
+            align-self: center;
+        }
+    }
+</style>
