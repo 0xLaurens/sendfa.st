@@ -138,7 +138,7 @@
     (choosing || connected) && "max-sm:min-h-0 max-sm:grow max-sm:pt-2 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]",
     choosing && "chooser max-sm:grid-rows-[1fr_auto]"]}>
         {#if choosing}
-            <div role="group" aria-label="Transfer direction" class="flex rounded-full bg-neutral-100 p-1 max-sm:order-last">
+            <div role="group" aria-label="Transfer direction" class="flex rounded-full bg-neutral-100 p-1 max-sm:order-last max-sm:w-[min(22rem,90%)] max-sm:[&>button]:flex-1 max-sm:[&>button]:h-12">
                 <Button aria-pressed={!receiving} variant="ghost" class="h-11 w-28 transition-none aria-pressed:bg-primary aria-pressed:text-primary-foreground sm:h-10"
                     onclick={() => {
                         if (requesting || !manager?.getWebSocket()) start(false);
@@ -155,7 +155,7 @@
         {#if !choosing && !connected}
             <div class="grid min-h-12"><TransferVisual state={visual}/></div>
         {/if}
-        <h1 tabindex="-1" bind:this={heading} class={["outline-none", connected && "sr-only", !connected && "text-2xl tracking-tight sm:text-5xl"]}>
+        <h1 tabindex="-1" bind:this={heading} class={["outline-none", connected && "sr-only", !connected && "text-3xl tracking-tight sm:text-5xl"]}>
             {#if $connectionError}{$connectionError}
             {:else if $roomAdmitted && !ready}Opening file transfer…
             {:else if $roomAdmitted}File transfer
@@ -227,7 +227,7 @@
                 </Button>
             </form>
         {:else}
-            <div class="share-code grid grid-rows-[minmax(1em,auto)_auto_min(9rem,20dvh)] justify-items-center gap-3 text-[clamp(3rem,12vw,4.25rem)] sm:grid-rows-[minmax(1em,auto)_auto_10rem]">
+            <div class="share-code grid grid-rows-[minmax(1em,auto)_auto_min(12rem,24dvh)] justify-items-center gap-3 text-[clamp(3rem,16vw,4.25rem)] sm:grid-rows-[minmax(1em,auto)_auto_10rem]">
                 {#if code}
                     <p class="font-heading leading-none font-semibold tabular-nums">{code.slice(0,3)} {code.slice(3)}</p>
                 {:else}
@@ -238,7 +238,7 @@
                         {/each}
                     </div>
                 {/if}
-                <div class="flex min-h-9 items-center gap-2 text-sm text-neutral-600">
+                <div class="flex min-h-9 items-center gap-2 text-base text-neutral-600 sm:text-sm">
                     <svg aria-hidden="true" viewBox="0 0 20 20" class="size-5 -rotate-90" fill="none" stroke-width="2.5">
                         <circle cx="10" cy="10" r="8" stroke="#e5e5e5"/>
                         <circle cx="10" cy="10" r="8" stroke="currentColor" pathLength="300" stroke-dasharray="{seconds} 300"/>
@@ -302,7 +302,7 @@
             <Button variant="outline" class="min-h-11 justify-self-center" onclick={() => picker?.click()}><Upload/> Choose files to send</Button>
         {:else}
             <div class="grid justify-items-center gap-3 text-center">
-                <Button class="h-12" onclick={() => picker?.click()}><Upload/> Choose files</Button>
+                <Button class="h-12 max-sm:w-full max-sm:max-w-sm" onclick={() => picker?.click()}><Upload/> Choose files</Button>
                 <p class="text-sm text-neutral-600 max-sm:hidden">Or drop files anywhere on this page.</p>
             </div>
         {/if}
@@ -321,6 +321,12 @@
 {/snippet}
 
 <style>
+    @media (width < 40rem) {
+        section :global([data-slot="button"]) {
+            font-size: 1rem;
+        }
+    }
+
     @media (width < 40rem), (orientation: landscape) and (height <= 32rem) {
         .chooser > .has-files {
             grid-template-rows: auto auto minmax(9rem, 1fr);
